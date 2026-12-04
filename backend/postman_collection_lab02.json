@@ -1,0 +1,242 @@
+{
+  "info": {
+    "name": "Lab 02 - Product & Order Microservices",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Product Service (8081)",
+      "item": [
+        {
+          "name": "Categories",
+          "item": [
+            {
+              "name": "Get All Categories",
+              "request": { "method": "GET", "url": "http://localhost:8081/api/categories" }
+            },
+            {
+              "name": "Get Category By ID",
+              "request": { "method": "GET", "url": "http://localhost:8081/api/categories/1" }
+            },
+            {
+              "name": "Create Category",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"name\": \"Laptop\",\n  \"description\": \"May tinh xach tay\"\n}" },
+                "url": "http://localhost:8081/api/categories"
+              }
+            },
+            {
+              "name": "Update Category",
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"name\": \"Laptop Gaming\",\n  \"description\": \"May tinh xach tay hieu nang cao\"\n}" },
+                "url": "http://localhost:8081/api/categories/1"
+              }
+            },
+            {
+              "name": "Delete Category",
+              "request": { "method": "DELETE", "url": "http://localhost:8081/api/categories/1" }
+            }
+          ]
+        },
+        {
+          "name": "Brands",
+          "item": [
+            {
+              "name": "Get All Brands",
+              "request": { "method": "GET", "url": "http://localhost:8081/api/brands" }
+            },
+            {
+              "name": "Create Brand",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"name\": \"ASUS\",\n  \"description\": \"Thuong hieu cong nghe Dai Loan\"\n}" },
+                "url": "http://localhost:8081/api/brands"
+              }
+            },
+            {
+              "name": "Update Brand",
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"name\": \"ASUS ROG\",\n  \"description\": \"Dong gaming cao cap\"\n}" },
+                "url": "http://localhost:8081/api/brands/1"
+              }
+            },
+            {
+              "name": "Delete Brand",
+              "request": { "method": "DELETE", "url": "http://localhost:8081/api/brands/1" }
+            }
+          ]
+        },
+        {
+          "name": "Products",
+          "item": [
+            {
+              "name": "Get All Products",
+              "request": { "method": "GET", "url": "http://localhost:8081/api/products" }
+            },
+            {
+              "name": "Get Product By ID",
+              "request": { "method": "GET", "url": "http://localhost:8081/api/products/1" }
+            },
+            {
+              "name": "Create Product",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"name\": \"ASUS ROG Strix G16\",\n  \"price\": 32990000.00,\n  \"quantity\": 15,\n  \"description\": \"Laptop gaming RTX 4060\",\n  \"category\": { \"id\": 1 },\n  \"brand\": { \"id\": 1 }\n}" },
+                "url": "http://localhost:8081/api/products"
+              }
+            },
+            {
+              "name": "Update Product",
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"name\": \"ASUS ROG Strix G16 2026\",\n  \"price\": 33990000.00,\n  \"quantity\": 10,\n  \"description\": \"Cap nhat gia\",\n  \"category\": { \"id\": 1 },\n  \"brand\": { \"id\": 1 }\n}" },
+                "url": "http://localhost:8081/api/products/1"
+              }
+            },
+            {
+              "name": "Delete Product",
+              "request": { "method": "DELETE", "url": "http://localhost:8081/api/products/1" }
+            }
+          ]
+        },
+        {
+          "name": "Product Images",
+          "item": [
+            {
+              "name": "Get All Product Images",
+              "request": { "method": "GET", "url": "http://localhost:8081/api/product-images" }
+            },
+            {
+              "name": "Create Product Image",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"product\": { \"id\": 1 },\n  \"imageUrl\": \"https://example.com/images/rog-g16.jpg\"\n}" },
+                "url": "http://localhost:8081/api/product-images"
+              }
+            },
+            {
+              "name": "Delete Product Image",
+              "request": { "method": "DELETE", "url": "http://localhost:8081/api/product-images/1" }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Order Service (8082)",
+      "item": [
+        {
+          "name": "Orders",
+          "item": [
+            {
+              "name": "Get All Orders",
+              "request": { "method": "GET", "url": "http://localhost:8082/api/orders" }
+            },
+            {
+              "name": "Get Order By ID",
+              "request": { "method": "GET", "url": "http://localhost:8082/api/orders/1" }
+            },
+            {
+              "name": "Create Order",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"customerId\": 1,\n  \"customerName\": \"Nguyen Van A\",\n  \"shippingAddress\": \"123 Le Loi, Quan 1, TP.HCM\",\n  \"phone\": \"0901234567\",\n  \"status\": \"PENDING\",\n  \"totalAmount\": 32990000.00\n}" },
+                "url": "http://localhost:8082/api/orders"
+              }
+            },
+            {
+              "name": "Update Order",
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"customerId\": 1,\n  \"customerName\": \"Nguyen Van A\",\n  \"shippingAddress\": \"456 Nguyen Hue, Quan 1, TP.HCM\",\n  \"phone\": \"0901234567\",\n  \"status\": \"CONFIRMED\",\n  \"totalAmount\": 32990000.00\n}" },
+                "url": "http://localhost:8082/api/orders/1"
+              }
+            },
+            {
+              "name": "Delete Order",
+              "request": { "method": "DELETE", "url": "http://localhost:8082/api/orders/1" }
+            }
+          ]
+        },
+        {
+          "name": "Order Items",
+          "item": [
+            {
+              "name": "Get All Order Items",
+              "request": { "method": "GET", "url": "http://localhost:8082/api/order-items" }
+            },
+            {
+              "name": "Create Order Item",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"order\": { \"id\": 1 },\n  \"productId\": 1,\n  \"productName\": \"ASUS ROG Strix G16\",\n  \"quantity\": 1,\n  \"unitPrice\": 32990000.00\n}" },
+                "url": "http://localhost:8082/api/order-items"
+              }
+            },
+            {
+              "name": "Delete Order Item",
+              "request": { "method": "DELETE", "url": "http://localhost:8082/api/order-items/1" }
+            }
+          ]
+        },
+        {
+          "name": "Carts",
+          "item": [
+            {
+              "name": "Get All Carts",
+              "request": { "method": "GET", "url": "http://localhost:8082/api/carts" }
+            },
+            {
+              "name": "Create Cart",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"customerId\": 1\n}" },
+                "url": "http://localhost:8082/api/carts"
+              }
+            },
+            {
+              "name": "Delete Cart",
+              "request": { "method": "DELETE", "url": "http://localhost:8082/api/carts/1" }
+            }
+          ]
+        },
+        {
+          "name": "Cart Items",
+          "item": [
+            {
+              "name": "Get All Cart Items",
+              "request": { "method": "GET", "url": "http://localhost:8082/api/cart-items" }
+            },
+            {
+              "name": "Create Cart Item",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"cart\": { \"id\": 1 },\n  \"productId\": 1,\n  \"quantity\": 2,\n  \"unitPrice\": 32990000.00\n}" },
+                "url": "http://localhost:8082/api/cart-items"
+              }
+            },
+            {
+              "name": "Delete Cart Item",
+              "request": { "method": "DELETE", "url": "http://localhost:8082/api/cart-items/1" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
