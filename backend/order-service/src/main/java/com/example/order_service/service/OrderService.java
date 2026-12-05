@@ -4,15 +4,14 @@ import com.example.order_service.client.ProductClient;
 import com.example.order_service.dto.OrderItemRequest;
 import com.example.order_service.dto.OrderRequest;
 import com.example.order_service.dto.OrderResponse;
+import com.example.order_service.dto.OrderUpdateRequest;
 import com.example.order_service.dto.ProductResponse;
 import com.example.order_service.entity.Order;
 import com.example.order_service.entity.OrderItem;
 import com.example.order_service.exception.ResourceNotFoundException;
 import com.example.order_service.repository.OrderRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -33,13 +32,12 @@ public class OrderService {
         return productClient.getById(productId);
     }
 
-    public List<Order> getAll() {
-        return repository.findAll();
+    public List<OrderResponse> getAll() {
+        return repository.findAll().stream().map(this::toResponse).toList();
     }
 
-    public Order getById(Long id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng: " + id));
+    public OrderResponse getById(Long id) {
+        return toResponse(findOrThrow(id));
     }
 
     @Transactional
@@ -89,6 +87,32 @@ public class OrderService {
         return toResponse(saved);
     }
 
+    @Transactional
+    public OrderResponse update(Long id, OrderUpdateRequest request) {
+        Order existing = findOrThrow(id);
+        if (request.customerName() != null && !request.customerName().isBlank()) {
+            existing.setCustomerName(request.customerName());
+        }
+        if (request.shippingAddress() != null && !request.shippingAddress().isBlank()) {
+            existing.setShippingAddress(request.shippingAddress());
+        }
+        if (request.phone() != null && !request.phone().isBlank()) {
+            existing.setPhone(request.phone());
+        }
+        existing.setStatus(request.status());
+        return toResponse(repository.save(existing));
+    }
+
+    public void delete(Long id) {
+        Order existing = findOrThrow(id);
+        repository.delete(existing);
+    }
+
+    private Order findOrThrow(Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng: " + id));
+    }
+
     private OrderResponse toResponse(Order order) {
         List<OrderResponse.OrderItemSummary> itemSummaries = order.getOrderItems()
                 .stream()
@@ -111,75 +135,5 @@ public class OrderService {
                 order.getPhone(),
                 itemSummaries
         );
-    }
-
-    public Order create(Order order) {
-        validateOrder(order);
-        if (order.getCreatedAt() == null) {
-            order.setCreatedAt(LocalDateTime.now());
-        }
-        if (order.getStatus() == null || order.getStatus().isBlank()) {
-            order.setStatus("PENDING");
-        }
-        if (order.getOrderItems() != null) {
-            for (OrderItem item : order.getOrderItems()) {
-                item.setOrder(order);
-            }
-        }
-        if (order.getTotalAmount() == null) {
-            order.setTotalAmount(calculateTotal(order.getOrderItems()));
-        }
-        return repository.save(order);
-    }
-
-    public Order update(Long id, Order details) {
-        Order existing = getById(id);
-        validateOrder(details);
-
-        existing.setCustomerId(details.getCustomerId());
-        existing.setCustomerName(details.getCustomerName());
-        existing.setShippingAddress(details.getShippingAddress());
-        existing.setPhone(details.getPhone());
-        existing.setStatus(details.getStatus() != null && !details.getStatus().isBlank() ? details.getStatus() : existing.getStatus());
-        if (details.getTotalAmount() != null) {
-            existing.setTotalAmount(details.getTotalAmount());
-        }
-        return repository.save(existing);
-    }
-
-    public void delete(Long id) {
-        Order existing = getById(id);
-        repository.delete(existing);
-    }
-
-    private void validateOrder(Order order) {
-        if (order.getCustomerId() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Customer id is required");
-        }
-        if (order.getCustomerName() == null || order.getCustomerName().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Customer name is required");
-        }
-        if (order.getShippingAddress() == null || order.getShippingAddress().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shipping address is required");
-        }
-        if (order.getPhone() == null || order.getPhone().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Phone is required");
-        }
-        if (order.getTotalAmount() != null && order.getTotalAmount().compareTo(BigDecimal.ZERO) < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Total amount must be >= 0");
-        }
-    }
-
-    private BigDecimal calculateTotal(List<OrderItem> items) {
-        if (items == null || items.isEmpty()) {
-            return BigDecimal.ZERO;
-        }
-        BigDecimal total = BigDecimal.ZERO;
-        for (OrderItem item : items) {
-            if (item.getUnitPrice() != null && item.getQuantity() != null) {
-                total = total.add(item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
-            }
-        }
-        return total;
     }
 }

@@ -1,7 +1,9 @@
 package com.example.product_service.controller;
 
-import com.example.product_service.entity.ProductImage;
+import com.example.product_service.dto.ProductImageRequest;
+import com.example.product_service.dto.ProductImageResponse;
 import com.example.product_service.service.ProductImageService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -19,23 +21,25 @@ public class ProductImageController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ProductImage>> getAll() {
+    public ResponseEntity<List<ProductImageResponse>> getAll() {
         return ResponseEntity.ok(service.getAll());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ProductImage> getById(@PathVariable Long id) {
+    public ResponseEntity<ProductImageResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(service.getById(id));
     }
 
     @PostMapping
-    public ResponseEntity<ProductImage> create(@RequestBody ProductImage productImage) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(productImage));
+    public ResponseEntity<ProductImageResponse> create(@Valid @RequestBody ProductImageRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProductImage> update(@PathVariable Long id, @RequestBody ProductImage productImage) {
-        return ResponseEntity.ok(service.update(id, productImage));
+    public ResponseEntity<ProductImageResponse> update(
+            @PathVariable Long id,
+            @Valid @RequestBody ProductImageRequest request) {
+        return ResponseEntity.ok(service.update(id, request));
     }
 
     @DeleteMapping("/{id}")

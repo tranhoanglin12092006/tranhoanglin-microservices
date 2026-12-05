@@ -1,10 +1,11 @@
 package com.example.product_service.service;
 
+import com.example.product_service.dto.CategoryRequest;
+import com.example.product_service.dto.CategoryResponse;
 import com.example.product_service.entity.Category;
+import com.example.product_service.exception.ResourceNotFoundException;
 import com.example.product_service.repository.CategoryRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -17,34 +18,40 @@ public class CategoryService {
         this.repository = repository;
     }
 
-    public List<Category> getAll() {
-        return repository.findAll();
+    private CategoryResponse toResponse(Category category) {
+        return new CategoryResponse(category.getId(), category.getName(), category.getDescription());
     }
 
-    public Category getById(Long id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found with id: " + id));
+    public List<CategoryResponse> getAll() {
+        return repository.findAll().stream().map(this::toResponse).toList();
     }
 
-    public Category create(Category category) {
-        if (category.getName() == null || category.getName().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Category name is required");
-        }
-        return repository.save(category);
+    public CategoryResponse getById(Long id) {
+        Category category = findOrThrow(id);
+        return toResponse(category);
     }
 
-    public Category update(Long id, Category details) {
-        Category existing = getById(id);
-        if (details.getName() == null || details.getName().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Category name is required");
-        }
-        existing.setName(details.getName());
-        existing.setDescription(details.getDescription());
-        return repository.save(existing);
+    public CategoryResponse create(CategoryRequest request) {
+        Category category = new Category();
+        category.setName(request.name());
+        category.setDescription(request.description());
+        return toResponse(repository.save(category));
+    }
+
+    public CategoryResponse update(Long id, CategoryRequest request) {
+        Category existing = findOrThrow(id);
+        existing.setName(request.name());
+        existing.setDescription(request.description());
+        return toResponse(repository.save(existing));
     }
 
     public void delete(Long id) {
-        Category existing = getById(id);
+        Category existing = findOrThrow(id);
         repository.delete(existing);
+    }
+
+    private Category findOrThrow(Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục: " + id));
     }
 }

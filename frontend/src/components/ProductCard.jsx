@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 export function formatCurrency(amount) {
   return new Intl.NumberFormat("vi-VN").format(Number(amount || 0)) + " đ";
@@ -26,7 +27,7 @@ export default function ProductCard({ product, onAddToCart }) {
 
       <div className="product-body">
         <h3 className="product-title" title={product.name}>
-          {product.name}
+          <Link to={`/products/${product.id}`}>{product.name}</Link>
         </h3>
         <p className="product-desc">{product.description || "Sản phẩm công nghệ chính hãng"}</p>
         <div className="product-meta">

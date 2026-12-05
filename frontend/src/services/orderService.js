@@ -13,4 +13,11 @@ export const orderService = {
     const response = await orderApi.post("/orders", data);
     return response.data;
   },
+  update: async (id, data) => {
+    const response = await orderApi.put(`/orders/${id}`, data);
+    return response.data;
+  },
+  remove: async (id) => {
+    await orderApi.delete(`/orders/${id}`);
+  },
 };
