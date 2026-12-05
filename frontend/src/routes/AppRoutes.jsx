@@ -1,0 +1,42 @@
+import { Route, Routes } from "react-router-dom";
+import ClientLayout from "../layouts/ClientLayout";
+import AdminLayout from "../layouts/AdminLayout";
+import HomePage from "../pages/client/HomePage";
+import ProductListPage from "../pages/client/ProductListPage";
+import OrderSuccessPage from "../pages/client/OrderSuccessPage";
+import DashboardPage from "../pages/admin/DashboardPage";
+
+export default function AppRoutes({
+  selectedProducts,
+  onAddToCart,
+  onUpdateQuantity,
+  onRemoveItem,
+  onClearCart,
+}) {
+  const totalCount = selectedProducts.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+
+  return (
+    <Routes>
+      <Route element={<ClientLayout cartCount={totalCount} />}>
+        <Route path="/" element={<HomePage />} />
+        <Route
+          path="/products"
+          element={
+            <ProductListPage
+              selectedProducts={selectedProducts}
+              onAddToCart={onAddToCart}
+              onUpdateQuantity={onUpdateQuantity}
+              onRemoveItem={onRemoveItem}
+              onClearCart={onClearCart}
+            />
+          }
+        />
+        <Route path="/order-success" element={<OrderSuccessPage />} />
+      </Route>
+
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<DashboardPage />} />
+      </Route>
+    </Routes>
+  );
+}
