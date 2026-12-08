@@ -23,6 +23,9 @@ public record OrderRequest(
         @Positive(message = "Mã phương thức thanh toán phải lớn hơn 0")
         Long paymentMethodId,
 
+        @Size(max = 50, message = "Mã giảm giá tối đa 50 ký tự")
+        String voucherCode,
+
         @NotEmpty(message = "Đơn hàng phải có sản phẩm")
         List<@NotNull @Valid OrderItemRequest> items
 ) {}

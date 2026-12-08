@@ -14,6 +14,8 @@ import CustomerAdminPage from "../pages/admin/CustomerAdminPage";
 import InventoryAdminPage from "../pages/admin/InventoryAdminPage";
 import PaymentAdminPage from "../pages/admin/PaymentAdminPage";
 import EmployeeAdminPage from "../pages/admin/EmployeeAdminPage";
+import PromotionAdminPage from "../pages/admin/PromotionAdminPage";
+import NotificationAdminPage from "../pages/admin/NotificationAdminPage";
 
 export default function AppRoutes({
   selectedProducts,
@@ -57,6 +59,8 @@ export default function AppRoutes({
         <Route path="inventories" element={<InventoryAdminPage />} />
         <Route path="payments" element={<PaymentAdminPage />} />
         <Route path="employees" element={<EmployeeAdminPage />} />
+        <Route path="promotions" element={<PromotionAdminPage />} />
+        <Route path="notifications" element={<NotificationAdminPage />} />
       </Route>
     </Routes>
   );

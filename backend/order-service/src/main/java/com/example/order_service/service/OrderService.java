@@ -2,14 +2,17 @@ package com.example.order_service.service;
 
 import com.example.order_service.client.CustomerClient;
 import com.example.order_service.client.InventoryClient;
+import com.example.order_service.client.NotificationClient;
 import com.example.order_service.client.PaymentClient;
 import com.example.order_service.client.ProductClient;
+import com.example.order_service.client.PromotionClient;
 import com.example.order_service.dto.CustomerResponse;
 import com.example.order_service.dto.OrderItemRequest;
 import com.example.order_service.dto.OrderRequest;
 import com.example.order_service.dto.OrderResponse;
 import com.example.order_service.dto.OrderUpdateRequest;
 import com.example.order_service.dto.ProductResponse;
+import com.example.order_service.dto.VoucherApplyResponse;
 import com.example.order_service.entity.Order;
 import com.example.order_service.entity.OrderItem;
 import com.example.order_service.exception.ResourceNotFoundException;
@@ -29,18 +32,24 @@ public class OrderService {
     private final CustomerClient customerClient;
     private final InventoryClient inventoryClient;
     private final PaymentClient paymentClient;
+    private final PromotionClient promotionClient;
+    private final NotificationClient notificationClient;
 
     public OrderService(
             OrderRepository repository,
             ProductClient productClient,
             CustomerClient customerClient,
             InventoryClient inventoryClient,
-            PaymentClient paymentClient) {
+            PaymentClient paymentClient,
+            PromotionClient promotionClient,
+            NotificationClient notificationClient) {
         this.repository = repository;
         this.productClient = productClient;
         this.customerClient = customerClient;
         this.inventoryClient = inventoryClient;
         this.paymentClient = paymentClient;
+        this.promotionClient = promotionClient;
+        this.notificationClient = notificationClient;
     }
 
     public ProductResponse getProduct(Long productId) {
@@ -107,12 +116,26 @@ public class OrderService {
             order.getOrderItems().add(orderItem);
         }
 
+        if (request.voucherCode() != null && !request.voucherCode().isBlank()) {
+            VoucherApplyResponse voucherRes = promotionClient.applyVoucher(request.voucherCode(), totalAmount);
+            if (voucherRes != null && voucherRes.finalAmount() != null) {
+                totalAmount = voucherRes.finalAmount();
+            }
+        }
+
         order.setTotalAmount(totalAmount);
         Order saved = repository.save(order);
 
         if (request.paymentMethodId() != null) {
             paymentClient.createPayment(saved.getId(), request.paymentMethodId(), saved.getTotalAmount());
         }
+
+        notificationClient.sendOrderNotification(
+                saved.getCustomerId(),
+                saved.getId(),
+                "Đặt hàng thành công #" + saved.getId(),
+                "Đơn hàng #" + saved.getId() + " đã được tạo với tổng tiền " + saved.getTotalAmount() + " đ."
+        );
 
         return toResponse(saved);
     }
@@ -140,7 +163,18 @@ public class OrderService {
             }
         }
 
-        return toResponse(repository.save(existing));
+        Order saved = repository.save(existing);
+
+        if (!newStatus.equals(oldStatus)) {
+            notificationClient.sendOrderNotification(
+                    saved.getCustomerId(),
+                    saved.getId(),
+                    "Cập nhật đơn hàng #" + saved.getId(),
+                    "Đơn hàng #" + saved.getId() + " đã chuyển sang trạng thái " + newStatus + "."
+            );
+        }
+
+        return toResponse(saved);
     }
 
     public void delete(Long id) {

@@ -33,6 +33,12 @@ export default function AdminLayout() {
           <NavLink to="/admin/employees" className={({ isActive }) => (isActive ? "admin-link active" : "admin-link")}>
             Quản lý nhân viên
           </NavLink>
+          <NavLink to="/admin/promotions" className={({ isActive }) => (isActive ? "admin-link active" : "admin-link")}>
+            Quản lý khuyến mãi
+          </NavLink>
+          <NavLink to="/admin/notifications" className={({ isActive }) => (isActive ? "admin-link active" : "admin-link")}>
+            Quản lý thông báo
+          </NavLink>
           <hr className="admin-divider" />
           <Link to="/products" className="admin-link">
             &larr; Về trang Client

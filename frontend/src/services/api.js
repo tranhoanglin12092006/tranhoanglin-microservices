@@ -29,3 +29,13 @@ export const employeeApi = axios.create({
   baseURL: import.meta.env.VITE_EMPLOYEE_API_URL,
   timeout: 10000,
 });
+
+export const promotionApi = axios.create({
+  baseURL: import.meta.env.VITE_PROMOTION_API_URL,
+  timeout: 10000,
+});
+
+export const notificationApi = axios.create({
+  baseURL: import.meta.env.VITE_NOTIFICATION_API_URL,
+  timeout: 10000,
+});
