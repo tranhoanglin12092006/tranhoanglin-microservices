@@ -3,6 +3,7 @@ package com.example.order_service.dto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -18,6 +19,9 @@ public record OrderRequest(
 
         @Size(max = 20, message = "Số điện thoại tối đa 20 ký tự")
         String phone,
+
+        @Positive(message = "Mã phương thức thanh toán phải lớn hơn 0")
+        Long paymentMethodId,
 
         @NotEmpty(message = "Đơn hàng phải có sản phẩm")
         List<@NotNull @Valid OrderItemRequest> items

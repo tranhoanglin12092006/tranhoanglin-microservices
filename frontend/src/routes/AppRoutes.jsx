@@ -10,6 +10,10 @@ import CategoryAdminPage from "../pages/admin/CategoryAdminPage";
 import BrandAdminPage from "../pages/admin/BrandAdminPage";
 import ProductAdminPage from "../pages/admin/ProductAdminPage";
 import OrderAdminPage from "../pages/admin/OrderAdminPage";
+import CustomerAdminPage from "../pages/admin/CustomerAdminPage";
+import InventoryAdminPage from "../pages/admin/InventoryAdminPage";
+import PaymentAdminPage from "../pages/admin/PaymentAdminPage";
+import EmployeeAdminPage from "../pages/admin/EmployeeAdminPage";
 
 export default function AppRoutes({
   selectedProducts,
@@ -49,6 +53,10 @@ export default function AppRoutes({
         <Route path="brands" element={<BrandAdminPage />} />
         <Route path="products" element={<ProductAdminPage />} />
         <Route path="orders" element={<OrderAdminPage />} />
+        <Route path="customers" element={<CustomerAdminPage />} />
+        <Route path="inventories" element={<InventoryAdminPage />} />
+        <Route path="payments" element={<PaymentAdminPage />} />
+        <Route path="employees" element={<EmployeeAdminPage />} />
       </Route>
     </Routes>
   );

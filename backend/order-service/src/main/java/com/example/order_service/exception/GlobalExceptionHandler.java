@@ -51,6 +51,13 @@ public class GlobalExceptionHandler {
                 .body(Map.of("message", "Không tìm thấy dữ liệu tại Service phụ thuộc"));
     }
 
+    @ExceptionHandler(HttpClientErrorException.BadRequest.class)
+    public ResponseEntity<Map<String, String>> handleRemoteBadRequest(HttpClientErrorException.BadRequest ex) {
+        return ResponseEntity
+                .badRequest()
+                .body(Map.of("message", "Yêu cầu không hợp lệ tại Service phụ thuộc: " + ex.getResponseBodyAsString()));
+    }
+
     @ExceptionHandler(RestClientResponseException.class)
     public ResponseEntity<Map<String, String>> handleRemoteUnexpectedError(RestClientResponseException ex) {
         return ResponseEntity

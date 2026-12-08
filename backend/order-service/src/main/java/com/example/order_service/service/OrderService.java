@@ -1,6 +1,10 @@
 package com.example.order_service.service;
 
+import com.example.order_service.client.CustomerClient;
+import com.example.order_service.client.InventoryClient;
+import com.example.order_service.client.PaymentClient;
 import com.example.order_service.client.ProductClient;
+import com.example.order_service.dto.CustomerResponse;
 import com.example.order_service.dto.OrderItemRequest;
 import com.example.order_service.dto.OrderRequest;
 import com.example.order_service.dto.OrderResponse;
@@ -22,10 +26,21 @@ public class OrderService {
 
     private final OrderRepository repository;
     private final ProductClient productClient;
+    private final CustomerClient customerClient;
+    private final InventoryClient inventoryClient;
+    private final PaymentClient paymentClient;
 
-    public OrderService(OrderRepository repository, ProductClient productClient) {
+    public OrderService(
+            OrderRepository repository,
+            ProductClient productClient,
+            CustomerClient customerClient,
+            InventoryClient inventoryClient,
+            PaymentClient paymentClient) {
         this.repository = repository;
         this.productClient = productClient;
+        this.customerClient = customerClient;
+        this.inventoryClient = inventoryClient;
+        this.paymentClient = paymentClient;
     }
 
     public ProductResponse getProduct(Long productId) {
@@ -42,23 +57,31 @@ public class OrderService {
 
     @Transactional
     public OrderResponse createOrder(OrderRequest request) {
+        String customerName = request.customerName();
+        String phone = request.phone();
+        Long customerId = request.customerId();
+
+        if (customerId != null) {
+            CustomerResponse customer = customerClient.getById(customerId);
+            if (customer != null) {
+                if (customerName == null || customerName.isBlank()) {
+                    customerName = customer.fullName();
+                }
+                if (phone == null || phone.isBlank()) {
+                    phone = customer.phone();
+                }
+            }
+        }
+
         Order order = new Order();
-        order.setCustomerId(request.customerId() != null ? request.customerId() : 1L);
-        order.setCustomerName(
-                request.customerName() != null && !request.customerName().isBlank()
-                        ? request.customerName()
-                        : "Khách lẻ"
-        );
+        order.setCustomerId(customerId != null ? customerId : 1L);
+        order.setCustomerName(customerName != null && !customerName.isBlank() ? customerName : "Khách lẻ");
         order.setShippingAddress(
                 request.shippingAddress() != null && !request.shippingAddress().isBlank()
                         ? request.shippingAddress()
                         : "Chưa cập nhật"
         );
-        order.setPhone(
-                request.phone() != null && !request.phone().isBlank()
-                        ? request.phone()
-                        : "0000000000"
-        );
+        order.setPhone(phone != null && !phone.isBlank() ? phone : "0000000000");
         order.setStatus("PENDING");
         order.setCreatedAt(LocalDateTime.now());
 
@@ -69,6 +92,8 @@ public class OrderService {
             if (product == null || product.price() == null) {
                 throw new ResourceNotFoundException("Không tìm thấy thông tin giá sản phẩm: " + itemReq.productId());
             }
+
+            inventoryClient.reserve(product.id(), itemReq.quantity(), "Giữ hàng cho đơn mới");
 
             BigDecimal amount = product.price().multiply(BigDecimal.valueOf(itemReq.quantity()));
             totalAmount = totalAmount.add(amount);
@@ -84,12 +109,20 @@ public class OrderService {
 
         order.setTotalAmount(totalAmount);
         Order saved = repository.save(order);
+
+        if (request.paymentMethodId() != null) {
+            paymentClient.createPayment(saved.getId(), request.paymentMethodId(), saved.getTotalAmount());
+        }
+
         return toResponse(saved);
     }
 
     @Transactional
     public OrderResponse update(Long id, OrderUpdateRequest request) {
         Order existing = findOrThrow(id);
+        String oldStatus = existing.getStatus();
+        String newStatus = request.status().trim().toUpperCase();
+
         if (request.customerName() != null && !request.customerName().isBlank()) {
             existing.setCustomerName(request.customerName());
         }
@@ -99,7 +132,14 @@ public class OrderService {
         if (request.phone() != null && !request.phone().isBlank()) {
             existing.setPhone(request.phone());
         }
-        existing.setStatus(request.status());
+        existing.setStatus(newStatus);
+
+        if ("CANCELLED".equals(newStatus) && !"CANCELLED".equals(oldStatus)) {
+            for (OrderItem item : existing.getOrderItems()) {
+                inventoryClient.release(item.getProductId(), item.getQuantity(), "Hoàn hàng do hủy đơn #" + id);
+            }
+        }
+
         return toResponse(repository.save(existing));
     }
 
