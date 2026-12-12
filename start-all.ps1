@@ -3,15 +3,14 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $services = @(
     @{ Name = "product-service"; Port = 8081 },
     @{ Name = "order-service"; Port = 8082 },
-    @{ Name = "customer-service"; Port = 8083 },
+    @{ Name = "user-service"; Port = 8083 },
     @{ Name = "inventory-service"; Port = 8084 },
     @{ Name = "payment-service"; Port = 8085 },
-    @{ Name = "employee-service"; Port = 8086 },
     @{ Name = "promotion-service"; Port = 8087 },
     @{ Name = "notification-service"; Port = 8088 }
 )
 
-Write-Host "Dang khoi dong 8 Microservices (moi service chay trong cua so rieng)..." -ForegroundColor Cyan
+Write-Host "Dang khoi dong 7 Microservices (da gop user-service, moi service chay trong cua so rieng)..." -ForegroundColor Cyan
 
 foreach ($svc in $services) {
     $svcPath = Join-Path $root "backend\$($svc.Name)"

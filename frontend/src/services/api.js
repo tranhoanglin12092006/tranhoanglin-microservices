@@ -10,10 +10,12 @@ export const orderApi = axios.create({
   timeout: 10000,
 });
 
-export const customerApi = axios.create({
-  baseURL: import.meta.env.VITE_CUSTOMER_API_URL,
+export const userApi = axios.create({
+  baseURL: import.meta.env.VITE_USER_API_URL || import.meta.env.VITE_CUSTOMER_API_URL,
   timeout: 10000,
 });
+
+export const customerApi = userApi;
 
 export const inventoryApi = axios.create({
   baseURL: import.meta.env.VITE_INVENTORY_API_URL,
@@ -25,10 +27,7 @@ export const paymentApi = axios.create({
   timeout: 10000,
 });
 
-export const employeeApi = axios.create({
-  baseURL: import.meta.env.VITE_EMPLOYEE_API_URL,
-  timeout: 10000,
-});
+export const employeeApi = userApi;
 
 export const promotionApi = axios.create({
   baseURL: import.meta.env.VITE_PROMOTION_API_URL,

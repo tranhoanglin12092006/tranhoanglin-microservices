@@ -1,0 +1,17 @@
+import { userApi } from "./api";
+
+export const userService = {
+  getAll: async (role) => {
+    const params = role && role !== "ALL" ? { role } : {};
+    return (await userApi.get("/users", { params })).data;
+  },
+  getById: async (id) => (await userApi.get(`/users/${id}`)).data,
+  create: async (data) => (await userApi.post("/users", data)).data,
+  update: async (id, data) => (await userApi.put(`/users/${id}`, data)).data,
+  updateRole: async (id, role) => (await userApi.patch(`/users/${id}/role`, { role })).data,
+  remove: async (id) => {
+    await userApi.delete(`/users/${id}`);
+  },
+  login: async (data) => (await userApi.post("/auth/login", data)).data,
+  register: async (data) => (await userApi.post("/auth/register", data)).data,
+};

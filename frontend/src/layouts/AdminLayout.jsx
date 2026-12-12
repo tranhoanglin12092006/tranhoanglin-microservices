@@ -21,17 +21,14 @@ export default function AdminLayout() {
           <NavLink to="/admin/orders" className={({ isActive }) => (isActive ? "admin-link active" : "admin-link")}>
             Quản lý đơn hàng
           </NavLink>
-          <NavLink to="/admin/customers" className={({ isActive }) => (isActive ? "admin-link active" : "admin-link")}>
-            Quản lý khách hàng
+          <NavLink to="/admin/users" className={({ isActive }) => (isActive ? "admin-link active" : "admin-link")}>
+            Người dùng & Phân quyền
           </NavLink>
           <NavLink to="/admin/inventories" className={({ isActive }) => (isActive ? "admin-link active" : "admin-link")}>
             Quản lý kho hàng
           </NavLink>
           <NavLink to="/admin/payments" className={({ isActive }) => (isActive ? "admin-link active" : "admin-link")}>
             Quản lý thanh toán
-          </NavLink>
-          <NavLink to="/admin/employees" className={({ isActive }) => (isActive ? "admin-link active" : "admin-link")}>
-            Quản lý nhân viên
           </NavLink>
           <NavLink to="/admin/promotions" className={({ isActive }) => (isActive ? "admin-link active" : "admin-link")}>
             Quản lý khuyến mãi
