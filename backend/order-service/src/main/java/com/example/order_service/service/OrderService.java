@@ -8,6 +8,7 @@ import com.example.order_service.client.ProductClient;
 import com.example.order_service.client.PromotionClient;
 import com.example.order_service.dto.CustomerResponse;
 import com.example.order_service.dto.OrderItemRequest;
+import com.example.order_service.dto.OrderNotificationEvent;
 import com.example.order_service.dto.OrderRequest;
 import com.example.order_service.dto.OrderResponse;
 import com.example.order_service.dto.OrderUpdateRequest;
@@ -16,6 +17,7 @@ import com.example.order_service.dto.VoucherApplyResponse;
 import com.example.order_service.entity.Order;
 import com.example.order_service.entity.OrderItem;
 import com.example.order_service.exception.ResourceNotFoundException;
+import com.example.order_service.messaging.OrderNotificationProducer;
 import com.example.order_service.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +36,7 @@ public class OrderService {
     private final PaymentClient paymentClient;
     private final PromotionClient promotionClient;
     private final NotificationClient notificationClient;
+    private final OrderNotificationProducer orderNotificationProducer;
 
     public OrderService(
             OrderRepository repository,
@@ -42,7 +45,8 @@ public class OrderService {
             InventoryClient inventoryClient,
             PaymentClient paymentClient,
             PromotionClient promotionClient,
-            NotificationClient notificationClient) {
+            NotificationClient notificationClient,
+            OrderNotificationProducer orderNotificationProducer) {
         this.repository = repository;
         this.productClient = productClient;
         this.customerClient = customerClient;
@@ -50,6 +54,7 @@ public class OrderService {
         this.paymentClient = paymentClient;
         this.promotionClient = promotionClient;
         this.notificationClient = notificationClient;
+        this.orderNotificationProducer = orderNotificationProducer;
     }
 
     public ProductResponse getProduct(Long productId) {
@@ -130,12 +135,14 @@ public class OrderService {
             paymentClient.createPayment(saved.getId(), request.paymentMethodId(), saved.getTotalAmount());
         }
 
-        notificationClient.sendOrderNotification(
+        orderNotificationProducer.sendOrderNotification(new OrderNotificationEvent(
                 saved.getCustomerId(),
                 saved.getId(),
+                "ORDER_STATUS",
+                "EMAIL",
                 "Đặt hàng thành công #" + saved.getId(),
                 "Đơn hàng #" + saved.getId() + " đã được tạo với tổng tiền " + saved.getTotalAmount() + " đ."
-        );
+        ));
 
         return toResponse(saved);
     }
@@ -166,12 +173,14 @@ public class OrderService {
         Order saved = repository.save(existing);
 
         if (!newStatus.equals(oldStatus)) {
-            notificationClient.sendOrderNotification(
+            orderNotificationProducer.sendOrderNotification(new OrderNotificationEvent(
                     saved.getCustomerId(),
                     saved.getId(),
+                    "ORDER_STATUS",
+                    "EMAIL",
                     "Cập nhật đơn hàng #" + saved.getId(),
                     "Đơn hàng #" + saved.getId() + " đã chuyển sang trạng thái " + newStatus + "."
-            );
+            ));
         }
 
         return toResponse(saved);
