@@ -1,5 +1,25 @@
+# Java / Maven
 target/
-.idea/
-.vscode/
-.env
+*.jar
+*.war
+*.class
+hs_err_pid*.log
 *.log
+logs/
+
+# Environment / Secrets
+.env
+.env.*
+!.env.example
+
+# Frontend / Node
+node_modules/
+dist/
+.vite/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

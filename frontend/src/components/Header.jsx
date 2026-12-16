@@ -1,6 +1,8 @@
 import { Link, NavLink } from "react-router-dom";
+import { getCurrentUser } from "../services/authService";
 
 export default function Header({ cartCount = 0 }) {
+  const currentUser = getCurrentUser();
   return (
     <header className="site-header">
       <div className="container header-inner">
@@ -25,15 +27,20 @@ export default function Header({ cartCount = 0 }) {
           </NavLink>
         </nav>
 
-        <Link to="/products" className="cart-pill" aria-label="Giỏ hàng">
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <span className="nav-link" style={{ cursor: "default" }} title={currentUser.email}>
+            {currentUser.fullName} ({currentUser.role})
+          </span>
+          <Link to="/products" className="cart-pill" aria-label="Giỏ hàng">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="8" cy="21" r="1" />
             <circle cx="19" cy="21" r="1" />
             <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
           </svg>
-          <span>Giỏ hàng</span>
-          <span className="cart-badge">{cartCount}</span>
-        </Link>
+            <span>Giỏ hàng</span>
+            <span className="cart-badge">{cartCount}</span>
+          </Link>
+        </div>
       </div>
     </header>
   );

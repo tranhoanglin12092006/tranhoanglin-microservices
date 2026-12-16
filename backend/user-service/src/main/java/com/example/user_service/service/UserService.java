@@ -5,6 +5,8 @@ import com.example.user_service.entity.Role;
 import com.example.user_service.entity.User;
 import com.example.user_service.exception.ResourceNotFoundException;
 import com.example.user_service.repository.UserRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -29,6 +31,12 @@ public class UserService {
             return repository.findByRole(role).stream().map(this::toResponse).toList();
         }
         return repository.findAll().stream().map(this::toResponse).toList();
+    }
+
+    public Page<UserResponse> search(String keyword, String roleFilter, Pageable pageable) {
+        String normalizedKeyword = (keyword != null && !keyword.isBlank()) ? keyword.trim() : null;
+        Role role = (roleFilter != null && !roleFilter.isBlank()) ? parseRole(roleFilter) : null;
+        return repository.search(normalizedKeyword, role, pageable).map(this::toResponse);
     }
 
     public List<UserResponse> getCustomers() {

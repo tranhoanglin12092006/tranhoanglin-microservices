@@ -6,6 +6,9 @@ import com.example.user_service.dto.UserResponse;
 import com.example.user_service.entity.Role;
 import com.example.user_service.service.UserService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,6 +28,20 @@ public class UserController {
     @GetMapping
     public List<UserResponse> getAll(@RequestParam(required = false) String role) {
         return service.getAll(role);
+    }
+
+    @GetMapping("/search")
+    public Page<UserResponse> search(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String role,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "id") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir) {
+        Sort sort = sortDir.equalsIgnoreCase("asc")
+                ? Sort.by(sortBy).ascending()
+                : Sort.by(sortBy).descending();
+        return service.search(keyword, role, PageRequest.of(page, size, sort));
     }
 
     @GetMapping("/{id}")

@@ -36,6 +36,14 @@ public class NotificationService {
     }
 
     public NotificationResponse create(NotificationRequest request) {
+        return create(request, null);
+    }
+
+    public boolean existsByEventId(String eventId) {
+        return eventId != null && !eventId.isBlank() && repository.existsByEventId(eventId);
+    }
+
+    public NotificationResponse create(NotificationRequest request, String eventId) {
         Notification n = new Notification();
         n.setCustomerId(request.customerId());
         n.setOrderId(request.orderId());
@@ -44,6 +52,7 @@ public class NotificationService {
         n.setTitle(request.title());
         n.setMessage(request.message());
         n.setStatus("SENT");
+        n.setEventId(eventId != null && !eventId.isBlank() ? eventId : null);
         n.setCreatedAt(LocalDateTime.now());
         return toResponse(repository.save(n));
     }

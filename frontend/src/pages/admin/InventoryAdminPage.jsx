@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { inventoryService } from "../../services/inventoryService";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
+import PaginationBar from "../../components/PaginationBar";
 
 export default function InventoryAdminPage() {
   const [inventories, setInventories] = useState([]);
@@ -15,6 +16,33 @@ export default function InventoryAdminPage() {
     quantity: 1,
     note: "",
   });
+  const [keyword, setKeyword] = useState("");
+  const [stockFilter, setStockFilter] = useState("ALL");
+  const [page, setPage] = useState(0);
+  const pageSize = 5;
+
+  const filteredInventories = useMemo(() => {
+    const q = keyword.trim();
+    return inventories.filter((inv) => {
+      const matchKey = !q || String(inv.productId).includes(q);
+      const lowStock = inv.availableQuantity <= inv.minThreshold;
+      const matchStock =
+        stockFilter === "ALL" ||
+        (stockFilter === "LOW" && lowStock) ||
+        (stockFilter === "OK" && !lowStock);
+      return matchKey && matchStock;
+    });
+  }, [inventories, keyword, stockFilter]);
+
+  const totalPages = Math.ceil(filteredInventories.length / pageSize);
+  const pagedInventories = useMemo(
+    () => filteredInventories.slice(page * pageSize, (page + 1) * pageSize),
+    [filteredInventories, page]
+  );
+
+  useEffect(() => {
+    setPage(0);
+  }, [keyword, stockFilter]);
 
   async function loadAll() {
     try {
@@ -118,43 +146,65 @@ export default function InventoryAdminPage() {
         </section>
 
         <section className="admin-card">
-          <h2>Tồn kho hiện tại ({inventories.length})</h2>
+          <h2>Tồn kho hiện tại ({filteredInventories.length})</h2>
+          <div className="admin-toolbar">
+            <input
+              type="text"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="Tìm theo mã sản phẩm (Product ID)..."
+            />
+            <select value={stockFilter} onChange={(e) => setStockFilter(e.target.value)}>
+              <option value="ALL">Tất cả tồn kho</option>
+              <option value="LOW">Sắp hết hàng</option>
+              <option value="OK">Đủ hàng</option>
+            </select>
+          </div>
           {loading ? (
             <p>Đang tải...</p>
-          ) : inventories.length === 0 ? (
-            <p>Chưa có dữ liệu tồn kho.</p>
+          ) : filteredInventories.length === 0 ? (
+            <p>Không có dữ liệu tồn kho phù hợp.</p>
           ) : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Mã SP</th>
-                    <th>Tổng tồn</th>
-                    <th>Đang giữ</th>
-                    <th>Khả dụng</th>
-                    <th>Cảnh báo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {inventories.map((inv) => {
-                    const lowStock = inv.availableQuantity <= inv.minThreshold;
-                    return (
-                      <tr key={inv.id}>
-                        <td><strong>#{inv.productId}</strong></td>
-                        <td>{inv.stockQuantity}</td>
-                        <td>{inv.reservedQuantity}</td>
-                        <td><strong>{inv.availableQuantity}</strong></td>
-                        <td>
-                          <span className={`status-badge ${lowStock ? "status-CANCELLED" : "status-DELIVERED"}`}>
-                            {lowStock ? "Sắp hết" : "Đủ hàng"}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Mã SP</th>
+                      <th>Tổng tồn</th>
+                      <th>Đang giữ</th>
+                      <th>Khả dụng</th>
+                      <th>Cảnh báo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pagedInventories.map((inv) => {
+                      const lowStock = inv.availableQuantity <= inv.minThreshold;
+                      return (
+                        <tr key={inv.id}>
+                          <td><strong>#{inv.productId}</strong></td>
+                          <td>{inv.stockQuantity}</td>
+                          <td>{inv.reservedQuantity}</td>
+                          <td><strong>{inv.availableQuantity}</strong></td>
+                          <td>
+                            <span className={`status-badge ${lowStock ? "status-CANCELLED" : "status-DELIVERED"}`}>
+                              {lowStock ? "Sắp hết" : "Đủ hàng"}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <PaginationBar
+                page={page}
+                totalPages={totalPages}
+                totalElements={filteredInventories.length}
+                unitLabel="mặt hàng"
+                onPageChange={setPage}
+              />
+            </>
           )}
 
           {transactions.length > 0 && (

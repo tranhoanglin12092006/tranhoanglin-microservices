@@ -6,6 +6,7 @@ public record OrderNotificationEvent(
         String type,
         String channel,
         String title,
-        String message
+        String message,
+        String eventId
 ) {
 }

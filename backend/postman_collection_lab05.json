@@ -1,0 +1,145 @@
+{
+  "info": {
+    "name": "ShopOnline Microservices - Lab 05 (7 Services)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Product Service (:8081)",
+      "item": [
+        {
+          "name": "GET Danh sách sản phẩm",
+          "request": { "method": "GET", "url": "http://localhost:8081/api/products" }
+        },
+        {
+          "name": "GET Chi tiết sản phẩm #1",
+          "request": { "method": "GET", "url": "http://localhost:8081/api/products/1" }
+        },
+        {
+          "name": "GET Danh sách danh mục",
+          "request": { "method": "GET", "url": "http://localhost:8081/api/categories" }
+        },
+        {
+          "name": "GET Danh sách thương hiệu",
+          "request": { "method": "GET", "url": "http://localhost:8081/api/brands" }
+        }
+      ]
+    },
+    {
+      "name": "2. User Service (:8083 - Gộp Customer + Employee + Role)",
+      "item": [
+        {
+          "name": "GET Tất cả người dùng",
+          "request": { "method": "GET", "url": "http://localhost:8083/api/users" }
+        },
+        {
+          "name": "GET Lọc theo Role (CUSTOMER)",
+          "request": { "method": "GET", "url": "http://localhost:8083/api/users?role=CUSTOMER" }
+        },
+        {
+          "name": "POST Đăng nhập (Kiểm tra Role & Permissions)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@shoponline.vn\",\n  \"password\": \"123456\"\n}"
+            },
+            "url": "http://localhost:8083/api/auth/login"
+          }
+        },
+        {
+          "name": "PATCH Đổi vai trò người dùng #4",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"role\": \"CUSTOMER\"\n}" },
+            "url": "http://localhost:8083/api/users/4/role"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Inventory Service (:8084)",
+      "item": [
+        {
+          "name": "GET Danh sách tồn kho",
+          "request": { "method": "GET", "url": "http://localhost:8084/api/inventories" }
+        }
+      ]
+    },
+    {
+      "name": "4. Promotion Service (:8087)",
+      "item": [
+        {
+          "name": "GET Danh sách Voucher",
+          "request": { "method": "GET", "url": "http://localhost:8087/api/promotions" }
+        }
+      ]
+    },
+    {
+      "name": "5. Payment Service (:8085)",
+      "item": [
+        {
+          "name": "GET Phương thức thanh toán",
+          "request": { "method": "GET", "url": "http://localhost:8085/api/payment-methods" }
+        },
+        {
+          "name": "GET Danh sách giao dịch thanh toán",
+          "request": { "method": "GET", "url": "http://localhost:8085/api/payments" }
+        }
+      ]
+    },
+    {
+      "name": "6. Order Service (:8082 - RestClient + RabbitMQ)",
+      "item": [
+        {
+          "name": "GET Danh sách đơn hàng",
+          "request": { "method": "GET", "url": "http://localhost:8082/api/orders" }
+        },
+        {
+          "name": "POST Tạo đơn hàng mới (End-to-End)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": 4,\n  \"customerName\": \"Nguyễn Văn Khách\",\n  \"shippingAddress\": \"123 Lê Lợi, Q.1, TP.HCM\",\n  \"phone\": \"0909111222\",\n  \"paymentMethodId\": 1,\n  \"items\": [\n    { \"productId\": 1, \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": "http://localhost:8082/api/orders"
+          }
+        },
+        {
+          "name": "PUT Hủy đơn hàng #1 (Hoàn kho + RabbitMQ)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"CANCELLED\"\n}" },
+            "url": "http://localhost:8082/api/orders/1"
+          }
+        },
+        {
+          "name": "POST Demo RabbitMQ JSON (Câu C Lab 04)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": 1001,\n  \"customerEmail\": \"khachhang@gmail.com\",\n  \"customerName\": \"Nguyễn Văn A\",\n  \"subject\": \"Xác nhận đơn hàng #1001\",\n  \"content\": \"Đơn hàng của bạn đã được tiếp nhận.\"\n}"
+            },
+            "url": "http://localhost:8082/api/demo/order"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Notification Service (:8088)",
+      "item": [
+        {
+          "name": "GET Danh sách thông báo",
+          "request": { "method": "GET", "url": "http://localhost:8088/api/notifications" }
+        }
+      ]
+    }
+  ]
+}

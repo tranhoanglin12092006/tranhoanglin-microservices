@@ -11,13 +11,28 @@ export default function OrderAdminPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [keyword, setKeyword] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
 
-  async function loadOrders() {
+  async function loadOrders(targetPage = page) {
     try {
       setLoading(true);
       setError("");
-      const data = await orderService.getAll();
-      setOrders(Array.isArray(data) ? data : []);
+      const data = await orderService.search({
+        keyword: keyword.trim() || undefined,
+        status: filterStatus || undefined,
+        page: targetPage,
+        size: 5,
+        sortBy: "createdAt",
+        sortDir: "desc",
+      });
+      setOrders(Array.isArray(data?.content) ? data.content : []);
+      setTotalPages(data?.totalPages ?? 0);
+      setTotalElements(data?.totalElements ?? 0);
+      setPage(data?.number ?? targetPage);
     } catch (err) {
       setError(extractErrorMessage(err, "Không thể tải danh sách đơn hàng."));
     } finally {
@@ -26,8 +41,8 @@ export default function OrderAdminPage() {
   }
 
   useEffect(() => {
-    loadOrders();
-  }, []);
+    loadOrders(0);
+  }, [keyword, filterStatus]);
 
   async function handleStatusChange(order, newStatus) {
     try {
@@ -75,13 +90,35 @@ export default function OrderAdminPage() {
       {success && <div className="alert alert-success">{success}</div>}
 
       <section className="admin-card" style={{ marginBottom: 20 }}>
-        <h2>Danh sách đơn hàng ({orders.length})</h2>
+        <h2>Danh sách đơn hàng ({totalElements})</h2>
+
+        <div className="admin-toolbar">
+          <input
+            type="text"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder="Tìm theo tên khách hàng, SĐT hoặc địa chỉ..."
+          />
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+          >
+            <option value="">Tất cả trạng thái</option>
+            {ORDER_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
+
         {loading ? (
           <p>Đang tải...</p>
         ) : orders.length === 0 ? (
-          <p>Chưa có đơn hàng nào.</p>
+          <p>Không có đơn hàng phù hợp.</p>
         ) : (
-          <div className="table-wrap">
+          <>
+            <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
@@ -139,6 +176,30 @@ export default function OrderAdminPage() {
               </tbody>
             </table>
           </div>
+          <div className="pagination-bar">
+            <span className="tabular">
+              Trang {totalPages === 0 ? 0 : page + 1} / {totalPages} · Tổng {totalElements} đơn hàng
+            </span>
+            <div className="pagination-controls">
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={page <= 0}
+                onClick={() => loadOrders(page - 1)}
+              >
+                Trước
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={page + 1 >= totalPages}
+                onClick={() => loadOrders(page + 1)}
+              >
+                Sau
+              </button>
+            </div>
+          </div>
+        </>
         )}
       </section>
 

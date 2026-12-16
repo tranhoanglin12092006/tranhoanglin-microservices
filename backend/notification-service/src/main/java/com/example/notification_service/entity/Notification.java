@@ -41,6 +41,14 @@ public class Notification {
     @Column(name = "status", length = 30, nullable = false)
     private String status;
 
+    @Column(name = "event_id", length = 64, unique = true)
+    private String eventId;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
+    public Notification(Long id, Long customerId, Long orderId, String type, String channel,
+                        String title, String message, String status, LocalDateTime createdAt) {
+        this(id, customerId, orderId, type, channel, title, message, status, null, createdAt);
+    }
 }

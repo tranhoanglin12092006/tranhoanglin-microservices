@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import PaginationBar from "./PaginationBar";
 
 export function extractErrorMessage(error, fallback = "Có lỗi xảy ra!") {
   const data = error?.response?.data;
@@ -18,6 +19,29 @@ export default function SimpleCatalogAdmin({ title, entityLabel, service }) {
   const [success, setSuccess] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ name: "", description: "" });
+  const [keyword, setKeyword] = useState("");
+  const [page, setPage] = useState(0);
+  const pageSize = 5;
+
+  const filteredItems = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (item) =>
+        (item.name || "").toLowerCase().includes(q) ||
+        (item.description || "").toLowerCase().includes(q)
+    );
+  }, [items, keyword]);
+
+  const totalPages = Math.ceil(filteredItems.length / pageSize);
+  const pagedItems = useMemo(
+    () => filteredItems.slice(page * pageSize, (page + 1) * pageSize),
+    [filteredItems, page]
+  );
+
+  useEffect(() => {
+    setPage(0);
+  }, [keyword]);
 
   async function loadItems() {
     try {
@@ -129,43 +153,60 @@ export default function SimpleCatalogAdmin({ title, entityLabel, service }) {
         </section>
 
         <section className="admin-card">
-          <h2>Danh sách {entityLabel} ({items.length})</h2>
+          <h2>Danh sách {entityLabel} ({filteredItems.length})</h2>
+          <div className="admin-toolbar">
+            <input
+              type="text"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder={`Tìm tên hoặc mô tả ${entityLabel}...`}
+            />
+          </div>
           {loading ? (
             <p>Đang tải...</p>
-          ) : items.length === 0 ? (
-            <p>Chưa có dữ liệu.</p>
+          ) : filteredItems.length === 0 ? (
+            <p>Không có dữ liệu phù hợp.</p>
           ) : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Tên</th>
-                    <th>Mô tả</th>
-                    <th>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item) => (
-                    <tr key={item.id}>
-                      <td>{item.id}</td>
-                      <td><strong>{item.name}</strong></td>
-                      <td>{item.description || "-"}</td>
-                      <td>
-                        <div className="table-actions">
-                          <button type="button" onClick={() => handleEdit(item)} className="btn btn-outline btn-sm">
-                            Sửa
-                          </button>
-                          <button type="button" onClick={() => handleDelete(item.id)} className="btn btn-danger btn-sm">
-                            Xóa
-                          </button>
-                        </div>
-                      </td>
+            <>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Tên</th>
+                      <th>Mô tả</th>
+                      <th>Thao tác</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {pagedItems.map((item) => (
+                      <tr key={item.id}>
+                        <td>{item.id}</td>
+                        <td><strong>{item.name}</strong></td>
+                        <td>{item.description || "-"}</td>
+                        <td>
+                          <div className="table-actions">
+                            <button type="button" onClick={() => handleEdit(item)} className="btn btn-outline btn-sm">
+                              Sửa
+                            </button>
+                            <button type="button" onClick={() => handleDelete(item.id)} className="btn btn-danger btn-sm">
+                              Xóa
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <PaginationBar
+                page={page}
+                totalPages={totalPages}
+                totalElements={filteredItems.length}
+                unitLabel={entityLabel}
+                onPageChange={setPage}
+              />
+            </>
           )}
         </section>
       </div>

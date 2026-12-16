@@ -5,12 +5,16 @@ import com.example.notification_service.dto.NotificationRequest;
 import com.example.notification_service.dto.NotificationResponse;
 import com.example.notification_service.dto.OrderNotificationEvent;
 import com.example.notification_service.service.NotificationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
 @Component
 public class OrderNotificationConsumer {
+
+    private static final Logger log = LoggerFactory.getLogger(OrderNotificationConsumer.class);
 
     private final NotificationService notificationService;
 
@@ -20,8 +24,9 @@ public class OrderNotificationConsumer {
 
     @RabbitListener(queues = RabbitMQConfig.ORDER_NOTIFICATION_QUEUE)
     public void handleOrderNotification(OrderNotificationEvent event) {
-        System.out.println("NotificationService Consumer - Nhận Message: " + event);
-        System.out.println("Consumer Thread: " + Thread.currentThread().getName());
+        log.info("NotificationService Consumer - Nhận Message orderId={}, eventId={}",
+                event != null ? event.orderId() : null,
+                event != null ? event.eventId() : null);
 
         if (event == null
                 || event.orderId() == null || event.orderId() <= 0
@@ -29,8 +34,14 @@ public class OrderNotificationConsumer {
                 || event.title() == null || event.title().isBlank()
                 || event.message() == null || event.message().isBlank()) {
             String errorMsg = "Dữ liệu thông báo đơn hàng không hợp lệ: " + event;
-            System.err.println("NotificationService Consumer [ERROR] - " + errorMsg);
+            log.error("NotificationService Consumer [ERROR] - {}", errorMsg);
             throw new AmqpRejectAndDontRequeueException(errorMsg);
+        }
+
+        // Chống xử lý trùng lặp Message (Idempotency)
+        if (notificationService.existsByEventId(event.eventId())) {
+            log.warn("Bỏ qua Message trùng lặp eventId={}", event.eventId());
+            return;
         }
 
         NotificationRequest request = new NotificationRequest(
@@ -42,8 +53,7 @@ public class OrderNotificationConsumer {
                 event.message()
         );
 
-        NotificationResponse saved = notificationService.create(request);
-        System.out.println("NotificationService Consumer - Đã lưu thông báo #" + saved.id()
-                + " cho đơn hàng #" + saved.orderId() + " (status=" + saved.status() + ")");
+        NotificationResponse saved = notificationService.create(request, event.eventId());
+        log.info("Đã lưu thông báo #{} cho đơn hàng #{} (eventId={})", saved.id(), saved.orderId(), event.eventId());
     }
 }

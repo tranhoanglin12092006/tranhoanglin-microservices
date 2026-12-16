@@ -5,6 +5,10 @@ export const orderService = {
     const response = await orderApi.get("/orders");
     return response.data;
   },
+  search: async (params) => {
+    const response = await orderApi.get("/orders/search", { params });
+    return response.data;
+  },
   getById: async (id) => {
     const response = await orderApi.get(`/orders/${id}`);
     return response.data;

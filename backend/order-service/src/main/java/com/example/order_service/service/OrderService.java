@@ -19,6 +19,8 @@ import com.example.order_service.entity.OrderItem;
 import com.example.order_service.exception.ResourceNotFoundException;
 import com.example.order_service.messaging.OrderNotificationProducer;
 import com.example.order_service.repository.OrderRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,6 +65,13 @@ public class OrderService {
 
     public List<OrderResponse> getAll() {
         return repository.findAll().stream().map(this::toResponse).toList();
+    }
+
+    public Page<OrderResponse> search(String keyword, String status, Long customerId, Pageable pageable) {
+        String normalizedKeyword = (keyword != null && !keyword.isBlank()) ? keyword.trim() : null;
+        String normalizedStatus = (status != null && !status.isBlank()) ? status.trim().toUpperCase() : null;
+        return repository.search(normalizedKeyword, normalizedStatus, customerId, pageable)
+                .map(this::toResponse);
     }
 
     public OrderResponse getById(Long id) {

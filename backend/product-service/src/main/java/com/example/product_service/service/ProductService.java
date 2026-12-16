@@ -9,8 +9,11 @@ import com.example.product_service.exception.ResourceNotFoundException;
 import com.example.product_service.repository.BrandRepository;
 import com.example.product_service.repository.CategoryRepository;
 import com.example.product_service.repository.ProductRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -48,6 +51,18 @@ public class ProductService {
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    public Page<ProductResponse> search(
+            String keyword,
+            Long categoryId,
+            Long brandId,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Pageable pageable) {
+        String normalizedKeyword = (keyword != null && !keyword.isBlank()) ? keyword.trim() : null;
+        return productRepository.search(normalizedKeyword, categoryId, brandId, minPrice, maxPrice, pageable)
+                .map(this::toResponse);
     }
 
     public ProductResponse getById(Long id) {

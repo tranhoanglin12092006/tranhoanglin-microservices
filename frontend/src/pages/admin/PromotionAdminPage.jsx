@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { promotionService } from "../../services/promotionService";
 import { formatCurrency } from "../../components/ProductCard";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
+import PaginationBar from "../../components/PaginationBar";
 
 const EMPTY_FORM = {
   code: "",
@@ -20,6 +21,29 @@ export default function PromotionAdminPage() {
   const [success, setSuccess] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [keyword, setKeyword] = useState("");
+  const [filterType, setFilterType] = useState("");
+  const [page, setPage] = useState(0);
+  const pageSize = 5;
+
+  const filteredVouchers = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    return vouchers.filter((v) => {
+      const matchKey = !q || (v.code || "").toLowerCase().includes(q);
+      const matchType = !filterType || v.discountType === filterType;
+      return matchKey && matchType;
+    });
+  }, [vouchers, keyword, filterType]);
+
+  const totalPages = Math.ceil(filteredVouchers.length / pageSize);
+  const pagedVouchers = useMemo(
+    () => filteredVouchers.slice(page * pageSize, (page + 1) * pageSize),
+    [filteredVouchers, page]
+  );
+
+  useEffect(() => {
+    setPage(0);
+  }, [keyword, filterType]);
 
   async function loadAll() {
     try {
@@ -173,49 +197,71 @@ export default function PromotionAdminPage() {
         </section>
 
         <section className="admin-card">
-          <h2>Danh sách Voucher ({vouchers.length})</h2>
+          <h2>Danh sách Voucher ({filteredVouchers.length})</h2>
+          <div className="admin-toolbar">
+            <input
+              type="text"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="Tìm theo mã Voucher..."
+            />
+            <select value={filterType} onChange={(e) => setFilterType(e.target.value)}>
+              <option value="">Tất cả loại giảm</option>
+              <option value="PERCENT">Phần trăm (%)</option>
+              <option value="FIXED">Số tiền cố định</option>
+            </select>
+          </div>
           {loading ? (
             <p>Đang tải...</p>
-          ) : vouchers.length === 0 ? (
-            <p>Chưa có Voucher.</p>
+          ) : filteredVouchers.length === 0 ? (
+            <p>Không có Voucher phù hợp.</p>
           ) : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Mã</th>
-                    <th>Giảm</th>
-                    <th>Đơn tối thiểu</th>
-                    <th>Lượt dùng</th>
-                    <th>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {vouchers.map((v) => (
-                    <tr key={v.id}>
-                      <td><strong>{v.code}</strong></td>
-                      <td>
-                        {v.discountType === "PERCENT"
-                          ? `${v.discountValue}%`
-                          : formatCurrency(v.discountValue)}
-                      </td>
-                      <td>{formatCurrency(v.minOrderAmount)}</td>
-                      <td>{v.usedCount} / {v.usageLimit}</td>
-                      <td>
-                        <div className="table-actions">
-                          <button type="button" onClick={() => handleEdit(v)} className="btn btn-outline btn-sm">
-                            Sửa
-                          </button>
-                          <button type="button" onClick={() => handleDelete(v.id)} className="btn btn-danger btn-sm">
-                            Xóa
-                          </button>
-                        </div>
-                      </td>
+            <>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Mã</th>
+                      <th>Giảm</th>
+                      <th>Đơn tối thiểu</th>
+                      <th>Lượt dùng</th>
+                      <th>Thao tác</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {pagedVouchers.map((v) => (
+                      <tr key={v.id}>
+                        <td><strong>{v.code}</strong></td>
+                        <td>
+                          {v.discountType === "PERCENT"
+                            ? `${v.discountValue}%`
+                            : formatCurrency(v.discountValue)}
+                        </td>
+                        <td>{formatCurrency(v.minOrderAmount)}</td>
+                        <td>{v.usedCount} / {v.usageLimit}</td>
+                        <td>
+                          <div className="table-actions">
+                            <button type="button" onClick={() => handleEdit(v)} className="btn btn-outline btn-sm">
+                              Sửa
+                            </button>
+                            <button type="button" onClick={() => handleDelete(v.id)} className="btn btn-danger btn-sm">
+                              Xóa
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <PaginationBar
+                page={page}
+                totalPages={totalPages}
+                totalElements={filteredVouchers.length}
+                unitLabel="voucher"
+                onPageChange={setPage}
+              />
+            </>
           )}
         </section>
       </div>

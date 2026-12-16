@@ -24,19 +24,30 @@ export default function ProductAdminPage() {
   const [success, setSuccess] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [keyword, setKeyword] = useState("");
+  const [filterCategoryId, setFilterCategoryId] = useState("");
+  const [filterBrandId, setFilterBrandId] = useState("");
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
 
-  async function loadAll() {
+  async function loadProducts(targetPage = page) {
     try {
       setLoading(true);
       setError("");
-      const [prodData, catData, brandData] = await Promise.all([
-        productService.getAll(),
-        categoryService.getAll(),
-        brandService.getAll(),
-      ]);
-      setProducts(Array.isArray(prodData) ? prodData : []);
-      setCategories(Array.isArray(catData) ? catData : []);
-      setBrands(Array.isArray(brandData) ? brandData : []);
+      const data = await productService.search({
+        keyword: keyword.trim() || undefined,
+        categoryId: filterCategoryId || undefined,
+        brandId: filterBrandId || undefined,
+        page: targetPage,
+        size: 5,
+        sortBy: "id",
+        sortDir: "desc",
+      });
+      setProducts(Array.isArray(data?.content) ? data.content : []);
+      setTotalPages(data?.totalPages ?? 0);
+      setTotalElements(data?.totalElements ?? 0);
+      setPage(data?.number ?? targetPage);
     } catch (err) {
       setError(extractErrorMessage(err, "Không thể tải dữ liệu sản phẩm."));
     } finally {
@@ -44,9 +55,26 @@ export default function ProductAdminPage() {
     }
   }
 
+  async function loadMeta() {
+    try {
+      const [catData, brandData] = await Promise.all([
+        categoryService.getAll(),
+        brandService.getAll(),
+      ]);
+      setCategories(Array.isArray(catData) ? catData : []);
+      setBrands(Array.isArray(brandData) ? brandData : []);
+    } catch {
+      // Keep empty selects if catalog service unavailable
+    }
+  }
+
   useEffect(() => {
-    loadAll();
+    loadMeta();
   }, []);
+
+  useEffect(() => {
+    loadProducts(0);
+  }, [keyword, filterCategoryId, filterBrandId]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -90,7 +118,7 @@ export default function ProductAdminPage() {
         setSuccess("Thêm sản phẩm mới thành công.");
       }
       resetForm();
-      await loadAll();
+      await loadProducts(page);
     } catch (err) {
       setError(extractErrorMessage(err, "Không thể lưu sản phẩm."));
     } finally {
@@ -106,7 +134,7 @@ export default function ProductAdminPage() {
       await productService.remove(id);
       setSuccess(`Đã xóa sản phẩm #${id}.`);
       if (editingId === id) resetForm();
-      await loadAll();
+      await loadProducts(page);
     } catch (err) {
       setError(extractErrorMessage(err, "Không thể xóa sản phẩm."));
     }
@@ -209,47 +237,105 @@ export default function ProductAdminPage() {
         </section>
 
         <section className="admin-card">
-          <h2>Danh sách sản phẩm ({products.length})</h2>
+          <h2>Danh sách sản phẩm ({totalElements})</h2>
+
+          <div className="admin-toolbar">
+            <input
+              type="text"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="Tìm tên hoặc mô tả sản phẩm..."
+            />
+            <select
+              value={filterCategoryId}
+              onChange={(e) => setFilterCategoryId(e.target.value)}
+            >
+              <option value="">Tất cả loại</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterBrandId}
+              onChange={(e) => setFilterBrandId(e.target.value)}
+            >
+              <option value="">Tất cả hãng</option>
+              {brands.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {loading ? (
             <p>Đang tải...</p>
           ) : products.length === 0 ? (
-            <p>Chưa có sản phẩm.</p>
+            <p>Không có sản phẩm phù hợp.</p>
           ) : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Sản phẩm</th>
-                    <th>Loại / Hãng</th>
-                    <th>Giá</th>
-                    <th>SL</th>
-                    <th>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {products.map((p) => (
-                    <tr key={p.id}>
-                      <td>{p.id}</td>
-                      <td><strong>{p.name}</strong></td>
-                      <td>{p.categoryName} / {p.brandName}</td>
-                      <td>{formatCurrency(p.price)}</td>
-                      <td>{p.quantity}</td>
-                      <td>
-                        <div className="table-actions">
-                          <button type="button" onClick={() => handleEdit(p)} className="btn btn-outline btn-sm">
-                            Sửa
-                          </button>
-                          <button type="button" onClick={() => handleDelete(p.id)} className="btn btn-danger btn-sm">
-                            Xóa
-                          </button>
-                        </div>
-                      </td>
+            <>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Sản phẩm</th>
+                      <th>Loại / Hãng</th>
+                      <th>Giá</th>
+                      <th>SL</th>
+                      <th>Thao tác</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {products.map((p) => (
+                      <tr key={p.id}>
+                        <td>{p.id}</td>
+                        <td><strong>{p.name}</strong></td>
+                        <td>{p.categoryName} / {p.brandName}</td>
+                        <td>{formatCurrency(p.price)}</td>
+                        <td>{p.quantity}</td>
+                        <td>
+                          <div className="table-actions">
+                            <button type="button" onClick={() => handleEdit(p)} className="btn btn-outline btn-sm">
+                              Sửa
+                            </button>
+                            <button type="button" onClick={() => handleDelete(p.id)} className="btn btn-danger btn-sm">
+                              Xóa
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="pagination-bar">
+                <span className="tabular">
+                  Trang {totalPages === 0 ? 0 : page + 1} / {totalPages} · Tổng {totalElements} sản phẩm
+                </span>
+                <div className="pagination-controls">
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    disabled={page <= 0}
+                    onClick={() => loadProducts(page - 1)}
+                  >
+                    Trước
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    disabled={page + 1 >= totalPages}
+                    onClick={() => loadProducts(page + 1)}
+                  >
+                    Sau
+                  </button>
+                </div>
+              </div>
+            </>
           )}
         </section>
       </div>

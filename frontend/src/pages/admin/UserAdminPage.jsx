@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { userService } from "../../services/userService";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
+import PaginationBar from "../../components/PaginationBar";
 
 const ROLES = ["CUSTOMER", "EMPLOYEE", "MANAGER", "ADMIN"];
 const TIERS = ["STANDARD", "SILVER", "GOLD", "VIP", "INTERNAL"];
@@ -25,13 +26,27 @@ export default function UserAdminPage() {
   const [success, setSuccess] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [keyword, setKeyword] = useState("");
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
 
-  async function loadAll(filter = roleFilter) {
+  async function loadAll(targetPage = page) {
     try {
       setLoading(true);
       setError("");
-      const data = await userService.getAll(filter);
-      setUsers(Array.isArray(data) ? data : []);
+      const data = await userService.search({
+        keyword: keyword.trim() || undefined,
+        role: roleFilter === "ALL" ? undefined : roleFilter,
+        page: targetPage,
+        size: 5,
+        sortBy: "id",
+        sortDir: "desc",
+      });
+      setUsers(Array.isArray(data?.content) ? data.content : []);
+      setTotalPages(data?.totalPages ?? 0);
+      setTotalElements(data?.totalElements ?? 0);
+      setPage(data?.number ?? targetPage);
     } catch (err) {
       setError(extractErrorMessage(err, "Không thể tải danh sách người dùng (Port 8083)."));
     } finally {
@@ -40,8 +55,8 @@ export default function UserAdminPage() {
   }
 
   useEffect(() => {
-    loadAll(roleFilter);
-  }, [roleFilter]);
+    loadAll(0);
+  }, [roleFilter, keyword]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -88,7 +103,7 @@ export default function UserAdminPage() {
         setSuccess("Thêm người dùng mới thành công!");
       }
       resetForm();
-      await loadAll(roleFilter);
+      await loadAll(page);
     } catch (err) {
       setError(extractErrorMessage(err, "Lưu thông tin người dùng thất bại."));
     } finally {
@@ -102,7 +117,7 @@ export default function UserAdminPage() {
       setSuccess("");
       await userService.updateRole(id, newRole);
       setSuccess(`Đã cập nhật vai trò người dùng #${id} sang ${newRole}`);
-      await loadAll(roleFilter);
+      await loadAll(page);
     } catch (err) {
       setError(extractErrorMessage(err, "Đổi vai trò thất bại."));
     }
@@ -115,7 +130,7 @@ export default function UserAdminPage() {
       setSuccess("");
       await userService.remove(id);
       setSuccess("Đã xóa người dùng.");
-      await loadAll(roleFilter);
+      await loadAll(page);
     } catch (err) {
       setError(extractErrorMessage(err, "Xóa người dùng thất bại."));
     }
@@ -239,66 +254,85 @@ export default function UserAdminPage() {
       </form>
 
       <div className="admin-card">
-        <h3>Danh sách người dùng ({users.length})</h3>
+        <h3>Danh sách người dùng ({totalElements})</h3>
+        <div className="admin-toolbar">
+          <input
+            type="text"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder="Tìm theo họ tên, email hoặc số điện thoại..."
+          />
+        </div>
         {loading ? (
           <p>Đang tải...</p>
+        ) : users.length === 0 ? (
+          <p>Không có người dùng phù hợp.</p>
         ) : (
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Họ tên</th>
-                <th>Email / SĐT</th>
-                <th>Vai trò</th>
-                <th>Quyền hạn (Permissions)</th>
-                <th>Hạng / Phòng ban</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => (
-                <tr key={u.id}>
-                  <td>#{u.id}</td>
-                  <td>{u.fullName}</td>
-                  <td>
-                    <div>{u.email}</div>
-                    <small>{u.phone}</small>
-                  </td>
-                  <td>
-                    <select
-                      value={u.role}
-                      onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <small>{Array.isArray(u.permissions) ? u.permissions.join(", ") : ""}</small>
-                  </td>
-                  <td>
-                    <div>{u.tier}</div>
-                    {u.department && <small>{u.department}</small>}
-                  </td>
-                  <td>{u.active ? "Hoạt động" : "Đã khóa"}</td>
-                  <td>
-                    <div className="table-actions">
-                      <button type="button" className="btn btn-secondary" onClick={() => handleEdit(u)}>
-                        Sửa
-                      </button>
-                      <button type="button" className="btn btn-danger" onClick={() => handleDelete(u.id)}>
-                        Xóa
-                      </button>
-                    </div>
-                  </td>
+          <>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Họ tên</th>
+                  <th>Email / SĐT</th>
+                  <th>Vai trò</th>
+                  <th>Quyền hạn (Permissions)</th>
+                  <th>Hạng / Phòng ban</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr key={u.id}>
+                    <td>#{u.id}</td>
+                    <td>{u.fullName}</td>
+                    <td>
+                      <div>{u.email}</div>
+                      <small>{u.phone}</small>
+                    </td>
+                    <td>
+                      <select
+                        value={u.role}
+                        onChange={(e) => handleRoleChange(u.id, e.target.value)}
+                      >
+                        {ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <small>{Array.isArray(u.permissions) ? u.permissions.join(", ") : ""}</small>
+                    </td>
+                    <td>
+                      <div>{u.tier}</div>
+                      {u.department && <small>{u.department}</small>}
+                    </td>
+                    <td>{u.active ? "Hoạt động" : "Đã khóa"}</td>
+                    <td>
+                      <div className="table-actions">
+                        <button type="button" className="btn btn-secondary" onClick={() => handleEdit(u)}>
+                          Sửa
+                        </button>
+                        <button type="button" className="btn btn-danger" onClick={() => handleDelete(u.id)}>
+                          Xóa
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <PaginationBar
+              page={page}
+              totalPages={totalPages}
+              totalElements={totalElements}
+              unitLabel="người dùng"
+              onPageChange={loadAll}
+            />
+          </>
         )}
       </div>
     </div>
