@@ -6,6 +6,7 @@ import com.example.order_service.client.NotificationClient;
 import com.example.order_service.client.PaymentClient;
 import com.example.order_service.client.ProductClient;
 import com.example.order_service.client.PromotionClient;
+import com.example.order_service.config.OrderConstants;
 import com.example.order_service.dto.CustomerResponse;
 import com.example.order_service.dto.OrderItemRequest;
 import com.example.order_service.dto.OrderNotificationEvent;
@@ -105,7 +106,7 @@ public class OrderService {
                         : "Chưa cập nhật"
         );
         order.setPhone(phone != null && !phone.isBlank() ? phone : "0000000000");
-        order.setStatus("PENDING");
+        order.setStatus(OrderConstants.STATUS_PENDING);
         order.setCreatedAt(LocalDateTime.now());
 
         BigDecimal totalAmount = BigDecimal.ZERO;
@@ -147,8 +148,8 @@ public class OrderService {
         orderNotificationProducer.sendOrderNotification(new OrderNotificationEvent(
                 saved.getCustomerId(),
                 saved.getId(),
-                "ORDER_STATUS",
-                "EMAIL",
+                OrderConstants.NOTIF_TYPE_ORDER_STATUS,
+                OrderConstants.NOTIF_CHANNEL_EMAIL,
                 "Đặt hàng thành công #" + saved.getId(),
                 "Đơn hàng #" + saved.getId() + " đã được tạo với tổng tiền " + saved.getTotalAmount() + " đ."
         ));
@@ -173,7 +174,7 @@ public class OrderService {
         }
         existing.setStatus(newStatus);
 
-        if ("CANCELLED".equals(newStatus) && !"CANCELLED".equals(oldStatus)) {
+        if (OrderConstants.STATUS_CANCELLED.equals(newStatus) && !OrderConstants.STATUS_CANCELLED.equals(oldStatus)) {
             for (OrderItem item : existing.getOrderItems()) {
                 inventoryClient.release(item.getProductId(), item.getQuantity(), "Hoàn hàng do hủy đơn #" + id);
             }
@@ -185,8 +186,8 @@ public class OrderService {
             orderNotificationProducer.sendOrderNotification(new OrderNotificationEvent(
                     saved.getCustomerId(),
                     saved.getId(),
-                    "ORDER_STATUS",
-                    "EMAIL",
+                    OrderConstants.NOTIF_TYPE_ORDER_STATUS,
+                    OrderConstants.NOTIF_CHANNEL_EMAIL,
                     "Cập nhật đơn hàng #" + saved.getId(),
                     "Đơn hàng #" + saved.getId() + " đã chuyển sang trạng thái " + newStatus + "."
             ));

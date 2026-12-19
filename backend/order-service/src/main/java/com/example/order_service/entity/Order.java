@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Nationalized;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -27,19 +28,23 @@ public class Order {
     @Column(name = "customer_id", nullable = false)
     private Long customerId;
 
-    @Column(name = "customer_name", length = 150, nullable = false)
+    @Nationalized
+    @Column(name = "customer_name", length = 150, nullable = false, columnDefinition = "nvarchar(150)")
     private String customerName;
 
-    @Column(name = "shipping_address", length = 500, nullable = false)
+    @Nationalized
+    @Column(name = "shipping_address", length = 500, nullable = false, columnDefinition = "nvarchar(500)")
     private String shippingAddress;
 
-    @Column(name = "phone", length = 20, nullable = false)
+    @Nationalized
+    @Column(name = "phone", length = 20, nullable = false, columnDefinition = "nvarchar(20)")
     private String phone;
 
     @Column(name = "total_amount", precision = 18, scale = 2, nullable = false)
     private BigDecimal totalAmount;
 
-    @Column(name = "status", length = 50, nullable = false)
+    @Nationalized
+    @Column(name = "status", length = 50, nullable = false, columnDefinition = "nvarchar(50)")
     private String status;
 
     @Column(name = "created_at", nullable = false)

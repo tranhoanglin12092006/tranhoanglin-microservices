@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Nationalized;
 
 import java.math.BigDecimal;
 
@@ -29,7 +30,8 @@ public class OrderItem {
     @Column(name = "product_id", nullable = false)
     private Long productId;
 
-    @Column(name = "product_name", length = 200, nullable = false)
+    @Nationalized
+    @Column(name = "product_name", length = 200, nullable = false, columnDefinition = "nvarchar(200)")
     private String productName;
 
     @Column(name = "quantity", nullable = false)

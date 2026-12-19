@@ -1,5 +1,6 @@
 package com.example.order_service.scheduler;
 
+import com.example.order_service.config.OrderConstants;
 import com.example.order_service.dto.OrderNotificationEvent;
 import com.example.order_service.entity.Order;
 import com.example.order_service.messaging.OrderNotificationProducer;
@@ -29,12 +30,12 @@ public class OrderScheduler {
      */
     @Scheduled(fixedDelay = 300000, initialDelay = 60000)
     public void remindPendingOrders() {
-        long pendingCount = orderRepository.countByStatusIgnoreCase("PENDING");
+        long pendingCount = orderRepository.countByStatusIgnoreCase(OrderConstants.STATUS_PENDING);
         if (pendingCount == 0) {
             return;
         }
 
-        Optional<Order> oldestPending = orderRepository.findFirstByStatusIgnoreCaseOrderByCreatedAtAsc("PENDING");
+        Optional<Order> oldestPending = orderRepository.findFirstByStatusIgnoreCaseOrderByCreatedAtAsc(OrderConstants.STATUS_PENDING);
         if (oldestPending.isEmpty()) {
             return;
         }
@@ -45,8 +46,8 @@ public class OrderScheduler {
         notificationProducer.sendOrderNotification(new OrderNotificationEvent(
                 order.getCustomerId(),
                 order.getId(),
-                "ORDER_STATUS",
-                "IN_APP",
+                OrderConstants.NOTIF_TYPE_ORDER_STATUS,
+                OrderConstants.NOTIF_CHANNEL_IN_APP,
                 "Nhắc xử lý đơn hàng chờ (" + pendingCount + " đơn)",
                 "Hiện có " + pendingCount + " đơn hàng đang chờ xác nhận, đơn cũ nhất là #" + order.getId() + "."
         ));
