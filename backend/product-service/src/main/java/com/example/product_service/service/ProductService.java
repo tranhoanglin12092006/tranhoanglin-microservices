@@ -42,7 +42,24 @@ public class ProductService {
                 product.getCategory().getId(),
                 product.getCategory().getName(),
                 product.getBrand().getId(),
-                product.getBrand().getName()
+                product.getBrand().getName(),
+                product.getSkuCode(),
+                product.getColorName(),
+                product.getPurpose(),
+                product.getPurposeLabel(),
+                product.getWeightGrams(),
+                product.getOrigPrice(),
+                product.getSalePercent(),
+                product.getSoldPercent(),
+                product.getIsNew(),
+                product.getStockLabel(),
+                product.getCushionScore(),
+                product.getLightweightScore(),
+                product.getGripScore(),
+                product.getBreathabilityScore(),
+                product.getSwatchHex(),
+                product.getPaletteJson(),
+                product.getImageMetaJson()
         );
     }
 
@@ -104,5 +121,23 @@ public class ProductService {
         product.setDescription(request.description());
         product.setCategory(category);
         product.setBrand(brand);
+
+        if (request.skuCode() != null) product.setSkuCode(request.skuCode());
+        if (request.colorName() != null) product.setColorName(request.colorName());
+        if (request.purpose() != null) product.setPurpose(request.purpose());
+        if (request.purposeLabel() != null) product.setPurposeLabel(request.purposeLabel());
+        if (request.weightGrams() != null) product.setWeightGrams(request.weightGrams());
+        if (request.origPrice() != null) product.setOrigPrice(request.origPrice());
+        if (request.salePercent() != null) product.setSalePercent(request.salePercent());
+        if (request.soldPercent() != null) product.setSoldPercent(request.soldPercent());
+        if (request.isNew() != null) product.setIsNew(request.isNew());
+        if (request.stockLabel() != null) product.setStockLabel(request.stockLabel());
+        if (request.cushionScore() != null) product.setCushionScore(request.cushionScore());
+        if (request.lightweightScore() != null) product.setLightweightScore(request.lightweightScore());
+        if (request.gripScore() != null) product.setGripScore(request.gripScore());
+        if (request.breathabilityScore() != null) product.setBreathabilityScore(request.breathabilityScore());
+        if (request.swatchHex() != null) product.setSwatchHex(request.swatchHex());
+        if (request.paletteJson() != null) product.setPaletteJson(request.paletteJson());
+        if (request.imageMetaJson() != null) product.setImageMetaJson(request.imageMetaJson());
     }
 }

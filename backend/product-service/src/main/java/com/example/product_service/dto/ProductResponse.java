@@ -11,5 +11,22 @@ public record ProductResponse(
         Long categoryId,
         String categoryName,
         Long brandId,
-        String brandName
+        String brandName,
+        String skuCode,
+        String colorName,
+        String purpose,
+        String purposeLabel,
+        Integer weightGrams,
+        BigDecimal origPrice,
+        Integer salePercent,
+        Integer soldPercent,
+        Boolean isNew,
+        String stockLabel,
+        Integer cushionScore,
+        Integer lightweightScore,
+        Integer gripScore,
+        Integer breathabilityScore,
+        String swatchHex,
+        String paletteJson,
+        String imageMetaJson
 ) {}

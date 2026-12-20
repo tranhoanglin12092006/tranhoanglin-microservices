@@ -1226,6 +1226,27 @@ a {
   color: #991b1b;
 }
 
+/* Sprite crop helper dùng chung cho trang /products */
+.product-thumb .fit {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.product-thumb .fit img {
+  position: absolute;
+  display: block;
+  max-width: none;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.product-thumb .fit img.loaded {
+  opacity: 1;
+}
+
 .alert-success {
   background-color: #f0fdf4;
   border: 1px solid #bbf7d0;

@@ -25,5 +25,54 @@ public record ProductRequest(
 
         @NotNull(message = "Thương hiệu không được để trống")
         @Positive(message = "Mã thương hiệu phải lớn hơn 0")
-        Long brandId
+        Long brandId,
+
+        // Các trường mở rộng (không bắt buộc để tương thích ngược với form/API cũ)
+        @Size(max = 30)
+        String skuCode,
+
+        @Size(max = 100)
+        String colorName,
+
+        @Size(max = 30)
+        String purpose,
+
+        @Size(max = 60)
+        String purposeLabel,
+
+        @PositiveOrZero
+        Integer weightGrams,
+
+        @PositiveOrZero
+        BigDecimal origPrice,
+
+        @Min(0) @Max(100)
+        Integer salePercent,
+
+        @Min(0) @Max(100)
+        Integer soldPercent,
+
+        Boolean isNew,
+
+        @Size(max = 120)
+        String stockLabel,
+
+        @Min(0) @Max(100)
+        Integer cushionScore,
+
+        @Min(0) @Max(100)
+        Integer lightweightScore,
+
+        @Min(0) @Max(100)
+        Integer gripScore,
+
+        @Min(0) @Max(100)
+        Integer breathabilityScore,
+
+        @Size(max = 20)
+        String swatchHex,
+
+        String paletteJson,
+
+        String imageMetaJson
 ) {}

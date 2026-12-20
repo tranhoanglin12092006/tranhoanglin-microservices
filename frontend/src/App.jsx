@@ -39,6 +39,10 @@ export default function App() {
     setSelectedProducts([]);
   };
 
+  const handleReplaceCart = (items) => {
+    setSelectedProducts(Array.isArray(items) ? items : []);
+  };
+
   return (
     <BrowserRouter>
       <AppRoutes
@@ -47,6 +51,7 @@ export default function App() {
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
         onClearCart={handleClearCart}
+        onReplaceCart={handleReplaceCart}
       />
     </BrowserRouter>
   );

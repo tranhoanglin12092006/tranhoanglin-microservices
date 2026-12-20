@@ -24,6 +24,7 @@ export default function UserAdminPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [keyword, setKeyword] = useState("");
@@ -39,7 +40,7 @@ export default function UserAdminPage() {
         keyword: keyword.trim() || undefined,
         role: roleFilter === "ALL" ? undefined : roleFilter,
         page: targetPage,
-        size: 5,
+        size: 10,
         sortBy: "id",
         sortDir: "desc",
       });
@@ -58,9 +59,30 @@ export default function UserAdminPage() {
     loadAll(0);
   }, [roleFilter, keyword]);
 
+  useEffect(() => {
+    if (!modalOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") closeModal();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [modalOpen]);
+
   const resetForm = () => {
     setEditingId(null);
     setForm(EMPTY_FORM);
+  };
+
+  const openCreateModal = () => {
+    resetForm();
+    setError("");
+    setSuccess("");
+    setModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setModalOpen(false);
+    resetForm();
   };
 
   const handleEdit = (u) => {
@@ -77,6 +99,7 @@ export default function UserAdminPage() {
     });
     setError("");
     setSuccess("");
+    setModalOpen(true);
   };
 
   async function handleSubmit(e) {
@@ -102,7 +125,7 @@ export default function UserAdminPage() {
         await userService.create(payload);
         setSuccess("Thêm người dùng mới thành công!");
       }
-      resetForm();
+      closeModal();
       await loadAll(page);
     } catch (err) {
       setError(extractErrorMessage(err, "Lưu thông tin người dùng thất bại."));
@@ -137,194 +160,124 @@ export default function UserAdminPage() {
   }
 
   return (
-    <div className="admin-page">
+    <div>
       <div className="admin-header">
         <div>
-          <h1>Quản lý Người dùng & Phân quyền</h1>
-          <p className="admin-subtitle">
-            Gộp Khách hàng + Nhân viên + Quản trị viên trong User Service (Port 8083)
-          </p>
+          <h1>Người dùng &amp; Phân quyền</h1>
+          <p className="ad-dash-sub">Khách hàng, nhân viên &amp; quản trị từ User Service (:8083)</p>
         </div>
-        <div className="filter-pills" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-          {["ALL", ...ROLES].map((r) => (
-            <button
-              key={r}
-              type="button"
-              className={roleFilter === r ? "btn btn-primary" : "btn btn-secondary"}
-              onClick={() => setRoleFilter(r)}
-            >
-              {r === "ALL" ? "Tất cả" : r}
-            </button>
-          ))}
+        <div className="ad-head-actions">
+          <span className="ad-mono-tag tabular">{totalElements} người dùng</span>
+          <button type="button" className="btn btn-primary" onClick={openCreateModal}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>Thêm người dùng</span>
+          </button>
         </div>
       </div>
 
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && !modalOpen && <div className="alert alert-error">{error}</div>}
       {success && <div className="alert alert-success">{success}</div>}
 
-      <form className="admin-card admin-form" onSubmit={handleSubmit}>
-        <h3>{editingId ? `Cập nhật người dùng #${editingId}` : "Thêm người dùng mới"}</h3>
-        <div className="form-grid">
-          <div className="form-group">
-            <label>Họ tên *</label>
-            <input
-              required
-              value={form.fullName}
-              onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-              placeholder="Nguyễn Văn A"
-            />
-          </div>
-          <div className="form-group">
-            <label>Email *</label>
-            <input
-              required
-              type="email"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              placeholder="user@shoponline.vn"
-            />
-          </div>
-          <div className="form-group">
-            <label>Mật khẩu {editingId ? "(để trống nếu giữ nguyên)" : "(mặc định 123456)"}</label>
-            <input
-              type="password"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder="••••••"
-            />
-          </div>
-          <div className="form-group">
-            <label>Số điện thoại *</label>
-            <input
-              required
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              placeholder="0901234567"
-            />
-          </div>
-          <div className="form-group">
-            <label>Vai trò (Role)</label>
-            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Hạng thành viên (Tier)</label>
-            <select value={form.tier} onChange={(e) => setForm({ ...form, tier: e.target.value })}>
-              {TIERS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Phòng ban (nếu là nhân sự)</label>
-            <input
-              value={form.department}
-              onChange={(e) => setForm({ ...form, department: e.target.value })}
-              placeholder="Kho Hàng / Vận Hành"
-            />
-          </div>
-          <div className="form-group">
-            <label>Trạng thái</label>
-            <select
-              value={String(form.active)}
-              onChange={(e) => setForm({ ...form, active: e.target.value === "true" })}
-            >
-              <option value="true">Đang hoạt động</option>
-              <option value="false">Đã khóa</option>
-            </select>
-          </div>
-        </div>
-        <div className="form-actions">
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? "Đang lưu..." : editingId ? "Lưu thay đổi" : "Thêm người dùng"}
-          </button>
-          {editingId && (
-            <button type="button" className="btn btn-secondary" onClick={resetForm}>
-              Hủy
-            </button>
-          )}
-        </div>
-      </form>
-
-      <div className="admin-card">
-        <h3>Danh sách người dùng ({totalElements})</h3>
+      <section className="admin-card">
         <div className="admin-toolbar">
           <input
             type="text"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder="Tìm theo họ tên, email hoặc số điện thoại..."
+            style={{ flex: 1, minWidth: 220 }}
           />
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {["ALL", ...ROLES].map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={roleFilter === r ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm"}
+                onClick={() => setRoleFilter(r)}
+              >
+                {r === "ALL" ? "Tất cả" : r}
+              </button>
+            ))}
+          </div>
         </div>
+
         {loading ? (
-          <p>Đang tải...</p>
+          <div className="ad-empty">Đang tải danh sách người dùng...</div>
         ) : users.length === 0 ? (
-          <p>Không có người dùng phù hợp.</p>
+          <div className="ad-empty">Không có người dùng phù hợp.</div>
         ) : (
           <>
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Họ tên</th>
-                  <th>Email / SĐT</th>
-                  <th>Vai trò</th>
-                  <th>Quyền hạn (Permissions)</th>
-                  <th>Hạng / Phòng ban</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td>#{u.id}</td>
-                    <td>{u.fullName}</td>
-                    <td>
-                      <div>{u.email}</div>
-                      <small>{u.phone}</small>
-                    </td>
-                    <td>
-                      <select
-                        value={u.role}
-                        onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                      >
-                        {ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      <small>{Array.isArray(u.permissions) ? u.permissions.join(", ") : ""}</small>
-                    </td>
-                    <td>
-                      <div>{u.tier}</div>
-                      {u.department && <small>{u.department}</small>}
-                    </td>
-                    <td>{u.active ? "Hoạt động" : "Đã khóa"}</td>
-                    <td>
-                      <div className="table-actions">
-                        <button type="button" className="btn btn-secondary" onClick={() => handleEdit(u)}>
-                          Sửa
-                        </button>
-                        <button type="button" className="btn btn-danger" onClick={() => handleDelete(u.id)}>
-                          Xóa
-                        </button>
-                      </div>
-                    </td>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Họ tên</th>
+                    <th>Email / SĐT</th>
+                    <th>Vai trò</th>
+                    <th>Hạng / Phòng ban</th>
+                    <th>Trạng thái</th>
+                    <th className="num-col">Thao tác</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {users.map((u) => (
+                    <tr key={u.id}>
+                      <td className="mono-cell">#{u.id}</td>
+                      <td style={{ fontWeight: 500, color: "var(--ad-ink)" }}>{u.fullName}</td>
+                      <td>
+                        <div style={{ fontSize: 13 }}>{u.email}</div>
+                        <div className="mono-cell muted-cell" style={{ fontSize: 11 }}>{u.phone}</div>
+                      </td>
+                      <td>
+                        <select
+                          value={u.role}
+                          onChange={(e) => handleRoleChange(u.id, e.target.value)}
+                          style={{
+                            height: 28,
+                            padding: "0 8px",
+                            borderRadius: 6,
+                            border: "1px solid var(--ad-line-strong)",
+                            background: "var(--ad-bg)",
+                            fontSize: 11.5,
+                            fontFamily: "var(--ad-mono)",
+                          }}
+                        >
+                          {ROLES.map((r) => (
+                            <option key={r} value={r}>{r}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <span className="ad-tag-pill">{u.tier}</span>
+                        {u.department && (
+                          <div style={{ fontSize: 11, color: "var(--ad-muted)", marginTop: 3 }}>
+                            {u.department}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <span className={`ad-qty-pill ${u.active ? "" : "out"}`}>
+                          {u.active ? "Hoạt động" : "Đã khóa"}
+                        </span>
+                      </td>
+                      <td className="num-col" style={{ whiteSpace: "nowrap" }}>
+                        <div className="table-actions">
+                          <button type="button" className="btn btn-outline btn-sm" onClick={() => handleEdit(u)}>
+                            Sửa
+                          </button>
+                          <button type="button" className="btn btn-danger btn-sm" onClick={() => handleDelete(u.id)}>
+                            Xóa
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <PaginationBar
               page={page}
               totalPages={totalPages}
@@ -334,7 +287,118 @@ export default function UserAdminPage() {
             />
           </>
         )}
-      </div>
+      </section>
+
+      {modalOpen && (
+        <div
+          className="ad-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingId ? `Cập nhật người dùng #${editingId}` : "Thêm người dùng mới"}
+          onClick={closeModal}
+        >
+          <div className="ad-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="ad-modal-head">
+              <h2>{editingId ? `Cập nhật người dùng #${editingId}` : "Thêm người dùng mới"}</h2>
+              <button type="button" className="ad-modal-close" onClick={closeModal} aria-label="Đóng">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <form id="userModalForm" onSubmit={handleSubmit} className="ad-modal-body form-stack">
+              {error && <div className="alert alert-error">{error}</div>}
+              <div className="ad-form-row-2">
+                <div className="form-group">
+                  <label>Họ tên *</label>
+                  <input
+                    required
+                    value={form.fullName}
+                    onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                    placeholder="Nguyễn Văn A"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Số điện thoại *</label>
+                  <input
+                    required
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    placeholder="0901234567"
+                  />
+                </div>
+              </div>
+              <div className="ad-form-row-2">
+                <div className="form-group">
+                  <label>Email *</label>
+                  <input
+                    required
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    placeholder="user@veloxstudio.vn"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Mật khẩu {editingId ? "(tùy chọn)" : "(mặc định 123456)"}</label>
+                  <input
+                    type="password"
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    placeholder="••••••"
+                  />
+                </div>
+              </div>
+              <div className="ad-form-row-2">
+                <div className="form-group">
+                  <label>Vai trò (Role)</label>
+                  <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                    {ROLES.map((r) => (
+                      <option key={r} value={r}>{r}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Hạng thành viên</label>
+                  <select value={form.tier} onChange={(e) => setForm({ ...form, tier: e.target.value })}>
+                    {TIERS.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="ad-form-row-2">
+                <div className="form-group">
+                  <label>Phòng ban (nếu có)</label>
+                  <input
+                    value={form.department}
+                    onChange={(e) => setForm({ ...form, department: e.target.value })}
+                    placeholder="Kho Hàng / Vận Hành"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Trạng thái</label>
+                  <select
+                    value={String(form.active)}
+                    onChange={(e) => setForm({ ...form, active: e.target.value === "true" })}
+                  >
+                    <option value="true">Đang hoạt động</option>
+                    <option value="false">Đã khóa</option>
+                  </select>
+                </div>
+              </div>
+            </form>
+            <div className="ad-modal-foot">
+              <button type="button" className="btn btn-outline" onClick={closeModal}>
+                Hủy
+              </button>
+              <button type="submit" form="userModalForm" className="btn btn-primary" disabled={saving}>
+                {saving ? "Đang lưu..." : editingId ? "Lưu thay đổi" : "Thêm người dùng"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -28,4 +28,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("maxPrice") BigDecimal maxPrice,
             Pageable pageable
     );
+    long countByCategoryId(Long categoryId);
+
+    long countByBrandId(Long brandId);
 }

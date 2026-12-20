@@ -8,6 +8,17 @@ public record CategoryRequest(
         @Size(max = 100, message = "Tên danh mục tối đa 100 ký tự")
         String name,
 
+        @Size(max = 120, message = "Slug tối đa 120 ký tự")
+        String slug,
+
         @Size(max = 500, message = "Mô tả tối đa 500 ký tự")
-        String description
+        String description,
+
+        String imageUrl,
+
+        Long parentId,
+
+        Integer sortOrder,
+
+        Boolean active
 ) {}

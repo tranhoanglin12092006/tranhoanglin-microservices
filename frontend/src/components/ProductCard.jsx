@@ -1,64 +1,176 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import VeloxFitImg from "./velox/VeloxFitImg";
+import VeloxIcon from "./velox/VeloxIcons";
 
 export function formatCurrency(amount) {
-  return new Intl.NumberFormat("vi-VN").format(Number(amount || 0)) + " đ";
+  return new Intl.NumberFormat("vi-VN").format(Number(amount || 0)) + "₫";
+}
+
+export function parseProductPalette(product) {
+  if (!product?.paletteJson || typeof product.paletteJson !== "string") return null;
+  try {
+    return JSON.parse(product.paletteJson);
+  } catch {
+    return null;
+  }
+}
+
+export function parseImageMeta(product) {
+  if (!product?.imageMetaJson || typeof product.imageMetaJson !== "string") return null;
+  try {
+    const parsed = JSON.parse(product.imageMetaJson);
+    if (!parsed?.url) return null;
+    if (parsed.type === "direct") {
+      return {
+        type: "direct",
+        url: parsed.url,
+        model: product.name,
+        colour: product.colorName || product.brandName || "",
+      };
+    }
+    if (!Array.isArray(parsed?.bbox) || parsed.bbox.length !== 4) return null;
+    const w = Number(parsed.w) || 3504;
+    const h = Number(parsed.h) || 2336;
+    const bw = parsed.bbox[2] - parsed.bbox[0];
+    const bh = parsed.bbox[3] - parsed.bbox[1];
+    if (bw <= 0 || bh <= 0) return null;
+    return {
+      ...parsed,
+      w,
+      h,
+      bw,
+      bh,
+      ar: (bw * w) / (bh * h),
+      model: product.name,
+      colour: product.colorName || product.brandName || "",
+    };
+  } catch {
+    return null;
+  }
 }
 
 export default function ProductCard({ product, onAddToCart }) {
-  const [qty, setQty] = useState(1);
+  const [added, setAdded] = useState(false);
+  const imgShoe = parseImageMeta(product);
+  const palette = parseProductPalette(product);
+  const hasSale = Number(product.salePercent || 0) > 0;
+  const isNew = Boolean(product.isNew);
+  const isOut = Number(product.quantity ?? 0) <= 0;
+  const isLow = !isOut && Number(product.quantity ?? 0) <= 5;
+  const shortNum =
+    typeof product.skuCode === "string" && product.skuCode.includes("-")
+      ? product.skuCode.split("-").pop()
+      : "";
 
   const handleAdd = () => {
-    const validQty = Math.max(1, Number(qty) || 1);
-    onAddToCart(product, validQty);
-    setQty(1);
+    onAddToCart(product, 1);
+    setAdded(true);
+    setTimeout(() => setAdded(false), 1000);
   };
 
   return (
-    <article className="product-card">
-      <div className="product-thumb">
-        <span className="product-category-tag">{product.categoryName || "Sản phẩm"}</span>
-        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect width="18" height="14" x="3" y="4" rx="2" />
-          <path d="M2 20h20" />
-        </svg>
-        <span className="product-brand-tag">{product.brandName || "Chính hãng"}</span>
-      </div>
+    <article
+      className="p-card"
+      style={{
+        "--item-accent-light": palette?.accentInk || "var(--ink)",
+        "--item-accent-dark": palette?.darkAccent || "var(--ink)",
+        "--item-swatch": product.swatchHex || palette?.swatch || "var(--ink)",
+      }}
+    >
+      <Link
+        to={`/products/${product.id}`}
+        className="p-thumb"
+        style={{ display: "grid", placeItems: "center" }}
+      >
+        {hasSale ? (
+          <span className="p-tag sale">-{product.salePercent}%</span>
+        ) : isNew ? (
+          <span className="p-tag">Mới</span>
+        ) : product.purposeLabel ? (
+          <span className="p-tag">{product.purposeLabel}</span>
+        ) : null}
 
-      <div className="product-body">
-        <h3 className="product-title" title={product.name}>
-          <Link to={`/products/${product.id}`}>{product.name}</Link>
-        </h3>
-        <p className="product-desc">{product.description || "Sản phẩm công nghệ chính hãng"}</p>
-        <div className="product-meta">
-          <span className="product-price">{formatCurrency(product.price)}</span>
-          <span className="product-stock">Còn: {product.quantity ?? 0}</span>
+        {imgShoe ? (
+          <div className="p-thumb-in">
+            <VeloxFitImg shoe={imgShoe} width={imgShoe.type === "sheet" ? 1600 : 420} />
+          </div>
+        ) : (
+          <svg
+            width="44"
+            height="44"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ color: "var(--ink-muted)", opacity: 0.45 }}
+            aria-hidden="true"
+          >
+            <rect width="18" height="14" x="3" y="4" rx="2" />
+            <path d="M2 20h20" />
+          </svg>
+        )}
+      </Link>
+
+      <div className="p-body">
+        <div className="p-meta">
+          <span className="p-color-chip">
+            <span
+              className="p-dot"
+              style={{ background: product.swatchHex || palette?.swatch || "var(--ink-muted)" }}
+            />
+            <span>{product.colorName || product.categoryName || "Chính hãng"}</span>
+          </span>
+          <span className="mono">
+            {[shortNum, product.weightGrams ? `${product.weightGrams}g` : ""]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
         </div>
 
-        <div className="product-actions">
-          <label className="qty-label">
-            <span>SL:</span>
-            <input
-              type="number"
-              min="1"
-              max={Math.max(1, product.quantity || 99)}
-              value={qty}
-              onChange={(e) => setQty(e.target.value)}
-              className="qty-input"
-            />
-          </label>
+        <h3 className="p-title" title={product.name}>
+          <Link to={`/products/${product.id}`}>{product.name}</Link>
+        </h3>
+
+        <div className="p-price-row">
+          <span className={`p-price${hasSale ? " is-sale" : ""}`}>
+            {formatCurrency(product.price)}
+          </span>
+          {hasSale && product.origPrice && (
+            <span className="p-orig">{formatCurrency(product.origPrice)}</span>
+          )}
+        </div>
+
+        <div className="p-stock">
+          <span
+            className={`p-stock-dot${isLow ? " low" : ""}`}
+            style={isOut ? { background: "var(--danger)" } : undefined}
+          />
+          <span>
+            {isOut ? "Tạm hết hàng" : product.stockLabel || `Còn ${product.quantity} sản phẩm`}
+          </span>
+        </div>
+
+        <div className="p-actions">
+          <Link to={`/products/${product.id}`} className="btn btn-secondary btn-sm">
+            Chi tiết
+          </Link>
           <button
             type="button"
             onClick={handleAdd}
-            disabled={product.quantity === 0}
-            className="btn btn-primary"
+            disabled={isOut}
+            className={`btn btn-primary btn-sm${added ? " morphed" : ""}`}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="8" cy="21" r="1" />
-              <circle cx="19" cy="21" r="1" />
-              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-            </svg>
-            <span>Thêm vào giỏ</span>
+            {added ? (
+              <>
+                <VeloxIcon name="check" />
+                <span>Đã thêm</span>
+              </>
+            ) : (
+              "Thêm ngay"
+            )}
           </button>
         </div>
       </div>

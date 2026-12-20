@@ -6,6 +6,7 @@ export default function BrandAdminPage() {
     <SimpleCatalogAdmin
       title="Quản lý thương hiệu"
       entityLabel="thương hiệu"
+      mode="brand"
       service={brandService}
     />
   );

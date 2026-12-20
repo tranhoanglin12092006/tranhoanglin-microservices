@@ -22,6 +22,7 @@ export default function AppRoutes({
   onUpdateQuantity,
   onRemoveItem,
   onClearCart,
+  onReplaceCart,
 }) {
   const totalCount = selectedProducts.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
@@ -38,6 +39,7 @@ export default function AppRoutes({
               onUpdateQuantity={onUpdateQuantity}
               onRemoveItem={onRemoveItem}
               onClearCart={onClearCart}
+              onReplaceCart={onReplaceCart}
             />
           }
         />

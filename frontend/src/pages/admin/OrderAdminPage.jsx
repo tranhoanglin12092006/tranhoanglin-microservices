@@ -5,6 +5,16 @@ import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 
 const ORDER_STATUSES = ["PENDING", "CONFIRMED", "PACKING", "SHIPPING", "DELIVERED", "CANCELLED"];
 
+const STATUS_LABELS = {
+  PENDING: "Chờ xử lý",
+  CONFIRMED: "Đã xác nhận",
+  PACKING: "Đang đóng gói",
+  SHIPPING: "Đang giao",
+  DELIVERED: "Hoàn tất",
+  COMPLETED: "Hoàn tất",
+  CANCELLED: "Đã hủy",
+};
+
 export default function OrderAdminPage() {
   const [orders, setOrders] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -25,7 +35,7 @@ export default function OrderAdminPage() {
         keyword: keyword.trim() || undefined,
         status: filterStatus || undefined,
         page: targetPage,
-        size: 5,
+        size: 10,
         sortBy: "createdAt",
         sortDir: "desc",
       });
@@ -44,6 +54,15 @@ export default function OrderAdminPage() {
     loadOrders(0);
   }, [keyword, filterStatus]);
 
+  useEffect(() => {
+    if (!selectedOrder) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") setSelectedOrder(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedOrder]);
+
   async function handleStatusChange(order, newStatus) {
     try {
       setError("");
@@ -54,7 +73,7 @@ export default function OrderAdminPage() {
         phone: order.phone,
         status: newStatus,
       });
-      setSuccess(`Đã cập nhật trạng thái đơn #${order.id} thành ${newStatus}.`);
+      setSuccess(`Đã cập nhật trạng thái đơn #${order.id} thành ${STATUS_LABELS[newStatus] || newStatus}.`);
       if (selectedOrder?.id === order.id) {
         setSelectedOrder(updated);
       }
@@ -71,9 +90,7 @@ export default function OrderAdminPage() {
       setSuccess("");
       await orderService.remove(id);
       setSuccess(`Đã xóa đơn hàng #${id}.`);
-      if (selectedOrder?.id === id) {
-        setSelectedOrder(null);
-      }
+      if (selectedOrder?.id === id) setSelectedOrder(null);
       await loadOrders();
     } catch (err) {
       setError(extractErrorMessage(err, "Không thể xóa đơn hàng."));
@@ -83,164 +100,248 @@ export default function OrderAdminPage() {
   return (
     <div>
       <div className="admin-header">
-        <h1>Quản lý đơn hàng</h1>
+        <div>
+          <h1>Quản lý đơn hàng</h1>
+          <p className="ad-dash-sub">Theo dõi và cập nhật trạng thái từ Order Service (:8082)</p>
+        </div>
+        <div className="ad-head-actions">
+          <span className="ad-mono-tag tabular">{totalElements} đơn hàng</span>
+          <button type="button" className="btn btn-outline" onClick={() => loadOrders(page)}>
+            Làm mới
+          </button>
+        </div>
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
       {success && <div className="alert alert-success">{success}</div>}
 
-      <section className="admin-card" style={{ marginBottom: 20 }}>
-        <h2>Danh sách đơn hàng ({totalElements})</h2>
-
+      <section className="admin-card">
         <div className="admin-toolbar">
           <input
             type="text"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder="Tìm theo tên khách hàng, SĐT hoặc địa chỉ..."
+            style={{ flex: 1, minWidth: 220 }}
           />
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-          >
+          <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
             <option value="">Tất cả trạng thái</option>
             {ORDER_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {STATUS_LABELS[s] || s}
               </option>
             ))}
           </select>
+          {(keyword || filterStatus) && (
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => {
+                setKeyword("");
+                setFilterStatus("");
+              }}
+            >
+              Xóa lọc
+            </button>
+          )}
         </div>
 
         {loading ? (
-          <p>Đang tải...</p>
+          <div className="ad-empty">Đang tải danh sách đơn hàng...</div>
         ) : orders.length === 0 ? (
-          <p>Không có đơn hàng phù hợp.</p>
+          <div className="ad-empty">Không có đơn hàng phù hợp.</div>
         ) : (
           <>
             <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Mã đơn</th>
-                  <th>Khách hàng</th>
-                  <th>SĐT</th>
-                  <th>Tổng tiền</th>
-                  <th>Trạng thái</th>
-                  <th>Cập nhật trạng thái</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map((order) => (
-                  <tr key={order.id}>
-                    <td><strong>#{order.id}</strong></td>
-                    <td>{order.customerName}</td>
-                    <td>{order.phone}</td>
-                    <td>{formatCurrency(order.totalAmount)}</td>
-                    <td>
-                      <span className={`status-badge status-${order.status}`}>{order.status}</span>
-                    </td>
-                    <td>
-                      <select
-                        value={order.status}
-                        onChange={(e) => handleStatusChange(order, e.target.value)}
-                      >
-                        {ORDER_STATUSES.map((st) => (
-                          <option key={st} value={st}>
-                            {st}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedOrder(order)}
-                          className="btn btn-outline btn-sm"
-                        >
-                          Chi tiết
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(order.id)}
-                          className="btn btn-danger btn-sm"
-                        >
-                          Xóa
-                        </button>
-                      </div>
-                    </td>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Mã đơn</th>
+                    <th>Khách hàng</th>
+                    <th>Số điện thoại</th>
+                    <th className="num-col">Tổng tiền</th>
+                    <th>Trạng thái</th>
+                    <th>Cập nhật</th>
+                    <th className="num-col">Thao tác</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="pagination-bar">
-            <span className="tabular">
-              Trang {totalPages === 0 ? 0 : page + 1} / {totalPages} · Tổng {totalElements} đơn hàng
-            </span>
-            <div className="pagination-controls">
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                disabled={page <= 0}
-                onClick={() => loadOrders(page - 1)}
-              >
-                Trước
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                disabled={page + 1 >= totalPages}
-                onClick={() => loadOrders(page + 1)}
-              >
-                Sau
-              </button>
+                </thead>
+                <tbody>
+                  {orders.map((order) => (
+                    <tr key={order.id}>
+                      <td className="mono-cell" style={{ fontWeight: 500 }}>#{order.id}</td>
+                      <td style={{ fontWeight: 500 }}>{order.customerName}</td>
+                      <td className="mono-cell muted-cell">{order.phone || "—"}</td>
+                      <td className="num-col" style={{ fontFamily: "var(--ad-mono)", whiteSpace: "nowrap" }}>
+                        {formatCurrency(order.totalAmount)}
+                      </td>
+                      <td>
+                        <span className={`status-badge status-${order.status}`}>
+                          {STATUS_LABELS[order.status] || order.status}
+                        </span>
+                      </td>
+                      <td>
+                        <select
+                          value={order.status}
+                          onChange={(e) => handleStatusChange(order, e.target.value)}
+                          style={{
+                            height: 28,
+                            padding: "0 8px",
+                            borderRadius: 6,
+                            border: "1px solid var(--ad-line-strong)",
+                            background: "var(--ad-bg)",
+                            fontSize: 12,
+                          }}
+                        >
+                          {ORDER_STATUSES.map((st) => (
+                            <option key={st} value={st}>
+                              {STATUS_LABELS[st] || st}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="num-col" style={{ whiteSpace: "nowrap" }}>
+                        <div className="table-actions">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrder(order)}
+                            className="btn btn-outline btn-sm"
+                          >
+                            Chi tiết
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(order.id)}
+                            className="btn btn-danger btn-sm"
+                          >
+                            Xóa
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </div>
-        </>
+            <div className="pagination-bar">
+              <span className="tabular">
+                Trang {totalPages === 0 ? 0 : page + 1} / {totalPages} · Tổng {totalElements} đơn hàng
+              </span>
+              <div className="pagination-controls">
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={page <= 0}
+                  onClick={() => loadOrders(page - 1)}
+                >
+                  Trước
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={page + 1 >= totalPages}
+                  onClick={() => loadOrders(page + 1)}
+                >
+                  Sau
+                </button>
+              </div>
+            </div>
+          </>
         )}
       </section>
 
+      {/* Modal chi tiết đơn hàng */}
       {selectedOrder && (
-        <section className="admin-card">
-          <div className="admin-header">
-            <h2>Chi tiết đơn hàng #{selectedOrder.id}</h2>
-            <button type="button" onClick={() => setSelectedOrder(null)} className="btn btn-outline btn-sm">
-              Đóng
-            </button>
+        <div
+          className="ad-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Chi tiết đơn hàng #${selectedOrder.id}`}
+          onClick={() => setSelectedOrder(null)}
+        >
+          <div className="ad-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="ad-modal-head">
+              <h2>Chi tiết đơn hàng #{selectedOrder.id}</h2>
+              <button
+                type="button"
+                className="ad-modal-close"
+                onClick={() => setSelectedOrder(null)}
+                aria-label="Đóng"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div className="ad-modal-body" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: 12,
+                  padding: "12px 14px",
+                  borderRadius: 9,
+                  background: "var(--ad-bg)",
+                  border: "1px solid var(--ad-line)",
+                  fontSize: 13,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 11, color: "var(--ad-muted)" }}>Khách hàng</div>
+                  <strong>{selectedOrder.customerName}</strong>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, color: "var(--ad-muted)" }}>Số điện thoại</div>
+                  <strong className="mono-cell">{selectedOrder.phone || "—"}</strong>
+                </div>
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <div style={{ fontSize: 11, color: "var(--ad-muted)" }}>Địa chỉ giao hàng</div>
+                  <div>{selectedOrder.shippingAddress || "—"}</div>
+                </div>
+              </div>
+
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Mã SP</th>
+                      <th>Tên sản phẩm</th>
+                      <th className="num-col">Đơn giá</th>
+                      <th className="num-col">SL</th>
+                      <th className="num-col">Thành tiền</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(selectedOrder.items || []).map((item) => (
+                      <tr key={item.id || item.productId}>
+                        <td className="mono-cell">#{item.productId}</td>
+                        <td style={{ fontWeight: 500 }}>{item.productName}</td>
+                        <td className="num-col mono-cell">{formatCurrency(item.unitPrice)}</td>
+                        <td className="num-col mono-cell">{item.quantity}</td>
+                        <td className="num-col mono-cell" style={{ fontWeight: 500, color: "var(--ad-ink)" }}>
+                          {formatCurrency(Number(item.unitPrice) * Number(item.quantity))}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 6 }}>
+                <span className={`status-badge status-${selectedOrder.status}`}>
+                  {STATUS_LABELS[selectedOrder.status] || selectedOrder.status}
+                </span>
+                <div style={{ fontFamily: "var(--ad-mono)", fontSize: 16, fontWeight: 500 }}>
+                  Tổng: {formatCurrency(selectedOrder.totalAmount)}
+                </div>
+              </div>
+            </div>
+            <div className="ad-modal-foot">
+              <button type="button" onClick={() => setSelectedOrder(null)} className="btn btn-outline">
+                Đóng
+              </button>
+            </div>
           </div>
-          <p>
-            <strong>Khách hàng:</strong> {selectedOrder.customerName} &middot;{" "}
-            <strong>SĐT:</strong> {selectedOrder.phone} &middot;{" "}
-            <strong>Địa chỉ:</strong> {selectedOrder.shippingAddress}
-          </p>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Mã SP</th>
-                  <th>Tên sản phẩm</th>
-                  <th>Đơn giá</th>
-                  <th>Số lượng</th>
-                  <th>Thành tiền</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(selectedOrder.items || []).map((item) => (
-                  <tr key={item.id || item.productId}>
-                    <td>{item.productId}</td>
-                    <td>{item.productName}</td>
-                    <td>{formatCurrency(item.unitPrice)}</td>
-                    <td>{item.quantity}</td>
-                    <td>{formatCurrency(Number(item.unitPrice) * Number(item.quantity))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        </div>
       )}
     </div>
   );

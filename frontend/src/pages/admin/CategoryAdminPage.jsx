@@ -6,6 +6,7 @@ export default function CategoryAdminPage() {
     <SimpleCatalogAdmin
       title="Quản lý loại sản phẩm"
       entityLabel="loại sản phẩm"
+      mode="category"
       service={categoryService}
     />
   );

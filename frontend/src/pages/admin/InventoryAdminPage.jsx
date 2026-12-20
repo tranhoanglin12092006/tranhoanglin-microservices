@@ -10,6 +10,7 @@ export default function InventoryAdminPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
   const [txForm, setTxForm] = useState({
     productId: "",
     type: "IMPORT",
@@ -19,7 +20,7 @@ export default function InventoryAdminPage() {
   const [keyword, setKeyword] = useState("");
   const [stockFilter, setStockFilter] = useState("ALL");
   const [page, setPage] = useState(0);
-  const pageSize = 5;
+  const pageSize = 10;
 
   const filteredInventories = useMemo(() => {
     const q = keyword.trim();
@@ -43,6 +44,15 @@ export default function InventoryAdminPage() {
   useEffect(() => {
     setPage(0);
   }, [keyword, stockFilter]);
+
+  useEffect(() => {
+    if (!modalOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") setModalOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [modalOpen]);
 
   async function loadAll() {
     try {
@@ -79,6 +89,7 @@ export default function InventoryAdminPage() {
       });
       setSuccess(`Thực hiện ${txForm.type} cho sản phẩm #${txForm.productId} thành công.`);
       setTxForm({ productId: "", type: "IMPORT", quantity: 1, note: "" });
+      setModalOpen(false);
       await loadAll();
     } catch (err) {
       setError(extractErrorMessage(err, "Không thể tạo giao dịch kho."));
@@ -88,154 +99,231 @@ export default function InventoryAdminPage() {
   }
 
   return (
-    <div>
-      <div className="admin-header">
-        <h1>Quản lý kho hàng</h1>
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div className="admin-header" style={{ marginBottom: 0 }}>
+        <div>
+          <h1>Quản lý kho hàng</h1>
+          <p className="ad-dash-sub">Dữ liệu tồn kho &amp; giao dịch từ Inventory Service (:8084)</p>
+        </div>
+        <div className="ad-head-actions">
+          <span className="ad-mono-tag tabular">{inventories.length} mặt hàng</span>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setTxForm({ productId: "", type: "IMPORT", quantity: 1, note: "" });
+              setError("");
+              setModalOpen(true);
+            }}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>Tạo giao dịch kho</span>
+          </button>
+        </div>
       </div>
 
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && !modalOpen && <div className="alert alert-error">{error}</div>}
       {success && <div className="alert alert-success">{success}</div>}
 
-      <div className="admin-grid-2">
-        <section className="admin-card">
-          <h2>Nhập / Xuất / Giữ kho</h2>
-          <form onSubmit={handleTransaction} className="form-stack">
-            <div className="form-group">
-              <label>Mã sản phẩm (Product ID)</label>
-              <input
-                type="number"
-                value={txForm.productId}
-                onChange={(e) => setTxForm((p) => ({ ...p, productId: e.target.value }))}
-                placeholder="Ví dụ: 1"
-              />
-            </div>
-            <div className="form-group">
-              <label>Loại giao dịch</label>
-              <select
-                value={txForm.type}
-                onChange={(e) => setTxForm((p) => ({ ...p, type: e.target.value }))}
-              >
-                <option value="IMPORT">IMPORT (Nhập kho)</option>
-                <option value="EXPORT">EXPORT (Xuất kho)</option>
-                <option value="RESERVE">RESERVE (Giữ hàng)</option>
-                <option value="RELEASE">RELEASE (Hoàn giữ hàng)</option>
-              </select>
-            </div>
-            <div className="form-group">
-              <label>Số lượng</label>
-              <input
-                type="number"
-                min="1"
-                value={txForm.quantity}
-                onChange={(e) => setTxForm((p) => ({ ...p, quantity: e.target.value }))}
-              />
-            </div>
-            <div className="form-group">
-              <label>Ghi chú</label>
-              <input
-                type="text"
-                value={txForm.note}
-                onChange={(e) => setTxForm((p) => ({ ...p, note: e.target.value }))}
-                placeholder="Nhập lô hàng mới..."
-              />
-            </div>
-            <button type="submit" disabled={saving} className="btn btn-primary">
-              {saving ? "Đang xử lý..." : "Xác nhận giao dịch"}
-            </button>
-          </form>
-        </section>
+      <section className="admin-card">
+        <div className="admin-toolbar">
+          <input
+            type="text"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder="Tìm theo mã sản phẩm (Product ID)..."
+            style={{ flex: 1, minWidth: 200 }}
+          />
+          <select value={stockFilter} onChange={(e) => setStockFilter(e.target.value)}>
+            <option value="ALL">Tất cả tồn kho</option>
+            <option value="LOW">Sắp hết hàng</option>
+            <option value="OK">Đủ hàng</option>
+          </select>
+        </div>
 
-        <section className="admin-card">
-          <h2>Tồn kho hiện tại ({filteredInventories.length})</h2>
-          <div className="admin-toolbar">
-            <input
-              type="text"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Tìm theo mã sản phẩm (Product ID)..."
-            />
-            <select value={stockFilter} onChange={(e) => setStockFilter(e.target.value)}>
-              <option value="ALL">Tất cả tồn kho</option>
-              <option value="LOW">Sắp hết hàng</option>
-              <option value="OK">Đủ hàng</option>
-            </select>
-          </div>
-          {loading ? (
-            <p>Đang tải...</p>
-          ) : filteredInventories.length === 0 ? (
-            <p>Không có dữ liệu tồn kho phù hợp.</p>
-          ) : (
-            <>
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Mã SP</th>
-                      <th>Tổng tồn</th>
-                      <th>Đang giữ</th>
-                      <th>Khả dụng</th>
-                      <th>Cảnh báo</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pagedInventories.map((inv) => {
-                      const lowStock = inv.availableQuantity <= inv.minThreshold;
-                      return (
-                        <tr key={inv.id}>
-                          <td><strong>#{inv.productId}</strong></td>
-                          <td>{inv.stockQuantity}</td>
-                          <td>{inv.reservedQuantity}</td>
-                          <td><strong>{inv.availableQuantity}</strong></td>
-                          <td>
-                            <span className={`status-badge ${lowStock ? "status-CANCELLED" : "status-DELIVERED"}`}>
-                              {lowStock ? "Sắp hết" : "Đủ hàng"}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <PaginationBar
-                page={page}
-                totalPages={totalPages}
-                totalElements={filteredInventories.length}
-                unitLabel="mặt hàng"
-                onPageChange={setPage}
-              />
-            </>
-          )}
-
-          {transactions.length > 0 && (
-            <div style={{ marginTop: 24 }}>
-              <h3>Lịch sử giao dịch gần đây ({transactions.length})</h3>
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Mã SP</th>
-                      <th>Loại</th>
-                      <th>SL</th>
-                      <th>Ghi chú</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {transactions.slice(-8).reverse().map((tx) => (
-                      <tr key={tx.id}>
-                        <td>#{tx.productId}</td>
-                        <td><span className="status-badge">{tx.type}</span></td>
-                        <td>{tx.quantity}</td>
-                        <td>{tx.note || "-"}</td>
+        {loading ? (
+          <div className="ad-empty">Đang tải dữ liệu tồn kho...</div>
+        ) : filteredInventories.length === 0 ? (
+          <div className="ad-empty">Không có dữ liệu tồn kho phù hợp.</div>
+        ) : (
+          <>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Mã SP</th>
+                    <th className="num-col">Tổng tồn</th>
+                    <th className="num-col">Đang giữ</th>
+                    <th className="num-col">Khả dụng</th>
+                    <th>Trạng thái</th>
+                    <th className="num-col">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedInventories.map((inv) => {
+                    const lowStock = inv.availableQuantity <= inv.minThreshold;
+                    return (
+                      <tr key={inv.id}>
+                        <td className="mono-cell" style={{ fontWeight: 500 }}>#{inv.productId}</td>
+                        <td className="num-col mono-cell">{inv.stockQuantity}</td>
+                        <td className="num-col mono-cell">{inv.reservedQuantity}</td>
+                        <td className="num-col mono-cell" style={{ fontWeight: 600, color: "var(--ad-ink)" }}>
+                          {inv.availableQuantity}
+                        </td>
+                        <td>
+                          <span className={`ad-qty-pill ${lowStock ? "low" : ""}`}>
+                            {lowStock ? "Sắp hết" : "Đủ hàng"}
+                          </span>
+                        </td>
+                        <td className="num-col">
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => {
+                              setTxForm({
+                                productId: String(inv.productId),
+                                type: "IMPORT",
+                                quantity: 5,
+                                note: "",
+                              });
+                              setModalOpen(true);
+                            }}
+                          >
+                            Nhập / Xuất
+                          </button>
+                        </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          )}
+            <PaginationBar
+              page={page}
+              totalPages={totalPages}
+              totalElements={filteredInventories.length}
+              unitLabel="mặt hàng"
+              onPageChange={setPage}
+            />
+          </>
+        )}
+      </section>
+
+      {transactions.length > 0 && (
+        <section className="admin-card">
+          <div className="ad-card-head">
+            <div>
+              <h2>Lịch sử giao dịch gần đây</h2>
+              <p className="ad-card-sub">8 thao tác nhập / xuất / giữ kho mới nhất</p>
+            </div>
+            <span className="ad-mono-tag tabular">{transactions.length} giao dịch</span>
+          </div>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Mã SP</th>
+                  <th>Loại</th>
+                  <th className="num-col">Số lượng</th>
+                  <th>Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody>
+                {transactions.slice(-8).reverse().map((tx) => (
+                  <tr key={tx.id}>
+                    <td className="mono-cell">#{tx.productId}</td>
+                    <td><span className="ad-tag-pill">{tx.type}</span></td>
+                    <td className="num-col mono-cell">{tx.quantity}</td>
+                    <td style={{ color: "var(--ad-ink-2)" }}>{tx.note || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
-      </div>
+      )}
+
+      {modalOpen && (
+        <div
+          className="ad-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Tạo giao dịch kho"
+          onClick={() => setModalOpen(false)}
+        >
+          <div className="ad-modal" style={{ width: "min(480px, 100%)" }} onClick={(e) => e.stopPropagation()}>
+            <div className="ad-modal-head">
+              <h2>Nhập / Xuất / Giữ kho</h2>
+              <button
+                type="button"
+                className="ad-modal-close"
+                onClick={() => setModalOpen(false)}
+                aria-label="Đóng"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <form id="invModalForm" onSubmit={handleTransaction} className="ad-modal-body form-stack">
+              {error && <div className="alert alert-error">{error}</div>}
+              <div className="ad-form-row-2">
+                <div className="form-group">
+                  <label>Mã sản phẩm (ID)</label>
+                  <input
+                    type="number"
+                    value={txForm.productId}
+                    onChange={(e) => setTxForm((p) => ({ ...p, productId: e.target.value }))}
+                    placeholder="VD: 13"
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Số lượng</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={txForm.quantity}
+                    onChange={(e) => setTxForm((p) => ({ ...p, quantity: e.target.value }))}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="form-group">
+                <label>Loại giao dịch</label>
+                <select
+                  value={txForm.type}
+                  onChange={(e) => setTxForm((p) => ({ ...p, type: e.target.value }))}
+                >
+                  <option value="IMPORT">IMPORT (Nhập kho)</option>
+                  <option value="EXPORT">EXPORT (Xuất kho)</option>
+                  <option value="RESERVE">RESERVE (Giữ hàng)</option>
+                  <option value="RELEASE">RELEASE (Hoàn giữ hàng)</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Ghi chú</label>
+                <input
+                  type="text"
+                  value={txForm.note}
+                  onChange={(e) => setTxForm((p) => ({ ...p, note: e.target.value }))}
+                  placeholder="Nhập lô hàng mới..."
+                />
+              </div>
+            </form>
+            <div className="ad-modal-foot">
+              <button type="button" className="btn btn-outline" onClick={() => setModalOpen(false)}>
+                Hủy
+              </button>
+              <button type="submit" form="invModalForm" disabled={saving} className="btn btn-primary">
+                {saving ? "Đang xử lý..." : "Xác nhận giao dịch"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

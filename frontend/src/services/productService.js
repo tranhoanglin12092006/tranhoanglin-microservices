@@ -24,4 +24,13 @@ export const productService = {
   remove: async (id) => {
     await productApi.delete(`/products/${id}`);
   },
+  getAllImages: async () => {
+    const response = await productApi.get("/product-images");
+    return response.data;
+  },
+  getImagesByProductId: async (productId) => {
+    const response = await productApi.get("/product-images");
+    const list = Array.isArray(response.data) ? response.data : [];
+    return list.filter((img) => Number(img.productId) === Number(productId));
+  },
 };

@@ -1,8 +1,13 @@
-import { formatCurrency } from "./ProductCard";
+import { formatCurrency, parseImageMeta } from "./ProductCard";
+import VeloxFitImg from "./velox/VeloxFitImg";
+import VeloxIcon from "./velox/VeloxIcons";
+
+const FREE_SHIP_THRESHOLD = 3000000;
 
 export default function Cart({
   items,
   loading,
+  syncStatus = "",
   customerInfo,
   onCustomerChange,
   onUpdateQuantity,
@@ -13,93 +18,184 @@ export default function Cart({
     (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0),
     0
   );
+  const totalQty = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  const remaining = Math.max(0, FREE_SHIP_THRESHOLD - totalAmount);
+  const shipPct = Math.min(100, (totalAmount / FREE_SHIP_THRESHOLD) * 100);
 
   return (
-    <aside className="cart-panel">
-      <div className="cart-header">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="8" cy="21" r="1" />
-          <circle cx="19" cy="21" r="1" />
-          <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-        </svg>
-        <h2>Giỏ hàng ({items.length})</h2>
+    <aside className="cart-panel" aria-label="Giỏ hàng">
+      <div className="cart-header" style={{ justifyContent: "space-between" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <VeloxIcon name="bag" className="ico ico-lg" />
+          <h2>
+            Giỏ hàng (<span className="mono">{totalQty}</span>)
+          </h2>
+        </div>
+        {syncStatus && (
+          <span
+            className="mono"
+            style={{
+              fontSize: 10.5,
+              color: syncStatus === "synced" ? "var(--positive)" : "var(--ink-muted)",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+            }}
+          >
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: "50%",
+                background: syncStatus === "synced" ? "var(--positive)" : "var(--ink-muted)",
+              }}
+            />
+            {syncStatus === "synced" ? "Đã đồng bộ DB" : "Cục bộ"}
+          </span>
+        )}
+      </div>
+
+      {/* Thanh tiến độ miễn phí vận chuyển */}
+      <div
+        style={{
+          padding: "10px 12px",
+          borderRadius: "var(--r-sm)",
+          background: "var(--bg)",
+          border: "1px solid var(--hairline)",
+          marginBottom: 14,
+          fontSize: 12,
+          color: "var(--ink-secondary)",
+        }}
+      >
+        <div>
+          {remaining === 0 && totalAmount > 0
+            ? "Đơn hàng đã đạt miễn phí vận chuyển"
+            : `Mua thêm ${formatCurrency(remaining)} để miễn phí vận chuyển`}
+        </div>
+        <div className="d-ship-track">
+          <div className="d-ship-fill" style={{ width: `${shipPct}%` }} />
+        </div>
       </div>
 
       {items.length === 0 ? (
-        <div className="cart-empty">
-          <p>Chưa có sản phẩm nào trong giỏ hàng.</p>
-          <span>Chọn sản phẩm bên trái để thêm vào đơn hàng.</span>
+        <div className="cart-empty" style={{ padding: "32px 12px" }}>
+          <div
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: "50%",
+              background: "var(--surface-raised)",
+              border: "1px solid var(--hairline)",
+              display: "grid",
+              placeItems: "center",
+              margin: "0 auto 10px",
+              color: "var(--ink-muted)",
+            }}
+          >
+            <VeloxIcon name="bag" />
+          </div>
+          <p style={{ fontWeight: 500, fontSize: 14, marginBottom: 4 }}>Giỏ hàng đang trống</p>
+          <span style={{ fontSize: 12.5 }}>Chọn sản phẩm bên trái để đồng bộ vào đơn hàng.</span>
         </div>
       ) : (
         <>
-          <div className="cart-items">
-            {items.map((item) => (
-              <div key={item.id} className="cart-item">
-                <div className="cart-item-info">
-                  <div className="cart-item-name">{item.name}</div>
-                  <div className="cart-item-price">{formatCurrency(item.price)}</div>
-                </div>
-
-                <div className="cart-item-controls">
-                  <div className="stepper">
-                    <button
-                      type="button"
-                      onClick={() => onUpdateQuantity(item.id, item.quantity - 1)}
-                      aria-label="Giảm số lượng"
-                    >
-                      -
-                    </button>
-                    <span>{item.quantity}</span>
-                    <button
-                      type="button"
-                      onClick={() => onUpdateQuantity(item.id, item.quantity + 1)}
-                      aria-label="Tăng số lượng"
-                    >
-                      +
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn-icon-danger"
-                    onClick={() => onRemoveItem(item.id)}
-                    aria-label="Xóa sản phẩm"
+          <div className="cart-items" style={{ maxHeight: 300, gap: 10 }}>
+            {items.map((item) => {
+              const imgShoe = parseImageMeta(item);
+              return (
+                <div key={item.id} className="cart-item" style={{ alignItems: "center", gap: 10 }}>
+                  <div
+                    className="c-thumb"
+                    style={{ width: 60, height: 48, padding: 4, flexShrink: 0 }}
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M3 6h18" />
-                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                    </svg>
-                  </button>
+                    {imgShoe ? (
+                      <VeloxFitImg shoe={imgShoe} width={imgShoe.type === "sheet" ? 1600 : 420} />
+                    ) : (
+                      <VeloxIcon name="package" style={{ opacity: 0.4 }} />
+                    )}
+                  </div>
+
+                  <div className="c-info" style={{ minWidth: 0 }}>
+                    <div
+                      className="c-name"
+                      style={{
+                        fontSize: 13.5,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {item.name}
+                    </div>
+                    <div className="c-price" style={{ fontSize: 12.5, marginTop: 2 }}>
+                      {formatCurrency(item.price)}
+                    </div>
+                    <div className="q-row" style={{ marginTop: 6 }}>
+                      <button
+                        type="button"
+                        className="q-btn"
+                        onClick={() => onUpdateQuantity(item.id, item.quantity - 1)}
+                        aria-label="Giảm số lượng"
+                      >
+                        <VeloxIcon name="minus" style={{ width: 12, height: 12 }} />
+                      </button>
+                      <span className="mono" style={{ fontSize: 12.5, minWidth: 16, textAlign: "center" }}>
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        className="q-btn"
+                        onClick={() => onUpdateQuantity(item.id, item.quantity + 1)}
+                        aria-label="Tăng số lượng"
+                      >
+                        <VeloxIcon name="plus" style={{ width: 12, height: 12 }} />
+                      </button>
+                      <button
+                        type="button"
+                        className="rm-btn"
+                        onClick={() => onRemoveItem(item.id)}
+                        aria-label="Xóa sản phẩm"
+                      >
+                        Xóa
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
-          <div className="customer-fields">
+          <div className="customer-fields" style={{ marginTop: 12 }}>
             <input
               type="text"
-              placeholder="Tên khách hàng (tùy chọn)"
+              placeholder="Họ và tên người nhận"
               value={customerInfo.customerName}
               onChange={(e) => onCustomerChange("customerName", e.target.value)}
             />
             <input
-              type="text"
-              placeholder="Số điện thoại (tùy chọn)"
+              type="tel"
+              placeholder="Số điện thoại"
               value={customerInfo.phone}
               onChange={(e) => onCustomerChange("phone", e.target.value)}
             />
             <input
               type="text"
-              placeholder="Địa chỉ giao hàng (tùy chọn)"
+              placeholder="Địa chỉ giao hàng"
               value={customerInfo.shippingAddress}
               onChange={(e) => onCustomerChange("shippingAddress", e.target.value)}
             />
           </div>
 
           <div className="cart-summary">
-            <div className="cart-total-row">
-              <span>Tổng tiền:</span>
-              <strong className="cart-total-value">{formatCurrency(totalAmount)}</strong>
+            <div className="summary-row" style={{ marginBottom: 6 }}>
+              <span>Phí vận chuyển</span>
+              <span className="mono">{remaining === 0 ? "Miễn phí" : formatCurrency(30000)}</span>
+            </div>
+            <div className="summary-row total" style={{ marginBottom: 14 }}>
+              <span>Tổng cộng</span>
+              <strong className="cart-total-value">
+                {formatCurrency(totalAmount + (remaining === 0 ? 0 : 30000))}
+              </strong>
             </div>
             <button
               type="button"

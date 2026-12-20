@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import "../styles/adminVelox.css";
 import { getCurrentUser, MOCK_USERS, switchMockRole } from "../services/authService";
 
 function NavIcon({ name }) {
   const props = {
-    width: 16,
-    height: 16,
+    width: 15,
+    height: 15,
     viewBox: "0 0 24 24",
     fill: "none",
     stroke: "currentColor",
@@ -13,7 +14,7 @@ function NavIcon({ name }) {
     strokeLinecap: "round",
     strokeLinejoin: "round",
     "aria-hidden": "true",
-    className: "admin-nav-icon",
+    className: "ad-nav-ico",
   };
 
   switch (name) {
@@ -89,6 +90,13 @@ function NavIcon({ name }) {
           <path d="M10.3 20a2 2 0 003.4 0" />
         </svg>
       );
+    case "home":
+      return (
+        <svg {...props}>
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5 9.5V20h14V9.5" />
+        </svg>
+      );
     default:
       return (
         <svg {...props}>
@@ -124,33 +132,61 @@ const NAV_GROUPS = [
   },
 ];
 
+const PAGE_TITLES = {
+  "/admin": "Điều phối bán hàng",
+  "/admin/products": "Quản lý sản phẩm",
+  "/admin/categories": "Loại sản phẩm",
+  "/admin/brands": "Thương hiệu",
+  "/admin/inventories": "Kho hàng",
+  "/admin/orders": "Quản lý đơn hàng",
+  "/admin/payments": "Thanh toán",
+  "/admin/promotions": "Khuyến mãi",
+  "/admin/users": "Người dùng & Quyền",
+  "/admin/notifications": "Thông báo",
+};
+
 export default function AdminLayout() {
+  const { pathname } = useLocation();
   const [currentUser, setCurrentUser] = useState(() => getCurrentUser());
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const handleRoleSwitch = (e) => {
     const nextUser = switchMockRole(e.target.value);
     setCurrentUser(nextUser);
   };
 
-  return (
-    <div className="admin-shell">
-      <aside className="admin-sidebar">
-        <div className="admin-brand">
-          <span className="admin-brand-mark" aria-hidden="true" />
-          <span>ShopOnline</span>
-          <span className="admin-brand-meta">Admin</span>
-        </div>
+  const pageTitle = PAGE_TITLES[pathname] || "Bảng điều khiển";
 
-        <nav className="admin-nav" aria-label="Quản trị">
+  return (
+    <div className="velox-admin">
+      <aside className={`ad-sidebar${sidebarOpen ? " open" : ""}`}>
+        <Link to="/admin" className="ad-brand" onClick={() => setSidebarOpen(false)}>
+          <span className="ad-brand-mark" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M4 5L12 19L20 5"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <span>VÉLOX STUDIO</span>
+          <span className="ad-brand-tag">ADMIN</span>
+        </Link>
+
+        <nav className="ad-nav" aria-label="Quản trị">
           {NAV_GROUPS.map((group) => (
-            <div key={group.label} className="admin-nav-group">
-              <div className="admin-nav-section">{group.label}</div>
+            <div key={group.label} className="ad-nav-group">
+              <div className="ad-nav-label">{group.label}</div>
               {group.items.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
                   end={item.end}
-                  className={({ isActive }) => (isActive ? "admin-link active" : "admin-link")}
+                  onClick={() => setSidebarOpen(false)}
+                  className={({ isActive }) => (isActive ? "ad-link active" : "ad-link")}
                 >
                   <NavIcon name={item.icon} />
                   <span>{item.text}</span>
@@ -158,12 +194,13 @@ export default function AdminLayout() {
               ))}
             </div>
           ))}
+        </nav>
 
-          <hr className="admin-divider" />
-          <div className="admin-user-box">
-            <div className="admin-user-name">{currentUser.fullName}</div>
+        <div className="ad-sidebar-foot">
+          <div className="ad-user-card">
+            <div className="ad-user-name">{currentUser.fullName}</div>
             <select
-              className="admin-role-select"
+              className="ad-role-sel"
               value={currentUser.role}
               onChange={handleRoleSwitch}
               aria-label="Vai trò giả lập"
@@ -175,17 +212,51 @@ export default function AdminLayout() {
               ))}
             </select>
           </div>
-          <Link to="/products" className="admin-link">
+          <Link to="/" className="ad-link">
+            <NavIcon name="home" />
+            <span>Trang chủ VÉLOX</span>
+          </Link>
+          <Link to="/products" className="ad-link">
             <NavIcon name="back" />
             <span>Về trang bán hàng</span>
           </Link>
-        </nav>
+        </div>
       </aside>
 
-      <div className="admin-main">
-        <div className="admin-content-wrap">
+      <div className="ad-main">
+        <header className="ad-topbar">
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <button
+              type="button"
+              className="ad-mob-btn"
+              onClick={() => setSidebarOpen((v) => !v)}
+              aria-label="Mở menu quản trị"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+            <div className="ad-breadcrumb">
+              <span>Admin</span>
+              <span>/</span>
+              <strong>{pageTitle}</strong>
+            </div>
+          </div>
+
+          <div className="ad-topbar-actions">
+            <span className="ad-live-pill">
+              <span className="ad-live-dot" />
+              Microservices
+            </span>
+            <Link to="/products" className="ad-pill-link">
+              Xem cửa hàng
+            </Link>
+          </div>
+        </header>
+
+        <main className="ad-content">
           <Outlet />
-        </div>
+        </main>
       </div>
     </div>
   );
