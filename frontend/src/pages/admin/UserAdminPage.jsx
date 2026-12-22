@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { userService } from "../../services/userService";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 import PaginationBar from "../../components/PaginationBar";
+import { readStoredUser } from "../../components/velox/VeloxAuthModal";
 
 const ROLES = ["CUSTOMER", "EMPLOYEE", "MANAGER", "ADMIN"];
 const TIERS = ["STANDARD", "SILVER", "GOLD", "VIP", "INTERNAL"];
@@ -14,10 +15,12 @@ const EMPTY_FORM = {
   role: "CUSTOMER",
   tier: "STANDARD",
   department: "",
+  address: "",
   active: true,
 };
 
 export default function UserAdminPage() {
+  const currentAdmin = readStoredUser();
   const [users, setUsers] = useState([]);
   const [roleFilter, setRoleFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
@@ -95,6 +98,7 @@ export default function UserAdminPage() {
       role: u.role || "CUSTOMER",
       tier: u.tier || "STANDARD",
       department: u.department || "",
+      address: u.address || "",
       active: u.active ?? true,
     });
     setError("");
@@ -116,6 +120,7 @@ export default function UserAdminPage() {
         role: form.role,
         tier: form.tier,
         department: form.department || null,
+        address: form.address.trim() || null,
         active: form.active,
       };
       if (editingId) {
@@ -143,6 +148,40 @@ export default function UserAdminPage() {
       await loadAll(page);
     } catch (err) {
       setError(extractErrorMessage(err, "Đổi vai trò thất bại."));
+    }
+  }
+
+  async function handleToggleActive(u) {
+    const nextActive = !u.active;
+    if (!nextActive && Number(currentAdmin?.id) === Number(u.id)) {
+      setError("Không thể tự khóa tài khoản ADMIN đang đăng nhập.");
+      return;
+    }
+    const actionLabel = nextActive ? "mở khóa" : "khóa";
+    if (!window.confirm(`Bạn có chắc muốn ${actionLabel} tài khoản "${u.fullName}" (#${u.id})?`)) {
+      return;
+    }
+    try {
+      setError("");
+      setSuccess("");
+      await userService.update(u.id, {
+        fullName: u.fullName,
+        email: u.email,
+        phone: u.phone,
+        role: u.role,
+        tier: u.tier,
+        department: u.department || null,
+        address: u.address || null,
+        active: nextActive,
+      });
+      setSuccess(
+        nextActive
+          ? `Đã mở khóa tài khoản #${u.id} (${u.fullName}).`
+          : `Đã khóa tài khoản #${u.id} (${u.fullName}). Tài khoản này sẽ không thể đăng nhập.`
+      );
+      await loadAll(page);
+    } catch (err) {
+      setError(extractErrorMessage(err, `Không thể ${actionLabel} tài khoản.`));
     }
   }
 
@@ -265,6 +304,15 @@ export default function UserAdminPage() {
                       </td>
                       <td className="num-col" style={{ whiteSpace: "nowrap" }}>
                         <div className="table-actions">
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => handleToggleActive(u)}
+                            disabled={u.active && Number(currentAdmin?.id) === Number(u.id)}
+                            title={u.active ? "Khóa tài khoản (chặn đăng nhập)" : "Mở khóa tài khoản"}
+                          >
+                            {u.active ? "Khóa" : "Mở khóa"}
+                          </button>
                           <button type="button" className="btn btn-outline btn-sm" onClick={() => handleEdit(u)}>
                             Sửa
                           </button>
@@ -366,6 +414,14 @@ export default function UserAdminPage() {
                     ))}
                   </select>
                 </div>
+              </div>
+              <div className="form-group">
+                <label>Địa chỉ giao hàng</label>
+                <input
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  placeholder="VD: 88 Nguyễn Huệ, Quận 1, TP.HCM"
+                />
               </div>
               <div className="ad-form-row-2">
                 <div className="form-group">

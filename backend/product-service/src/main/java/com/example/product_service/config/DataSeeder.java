@@ -2,10 +2,12 @@ package com.example.product_service.config;
 
 import com.example.product_service.entity.Brand;
 import com.example.product_service.entity.Category;
+import com.example.product_service.entity.News;
 import com.example.product_service.entity.Product;
 import com.example.product_service.entity.ProductImage;
 import com.example.product_service.repository.BrandRepository;
 import com.example.product_service.repository.CategoryRepository;
+import com.example.product_service.repository.NewsRepository;
 import com.example.product_service.repository.ProductImageRepository;
 import com.example.product_service.repository.ProductRepository;
 import org.springframework.boot.CommandLineRunner;
@@ -62,7 +64,8 @@ public class DataSeeder {
             CategoryRepository categoryRepository,
             BrandRepository brandRepository,
             ProductRepository productRepository,
-            ProductImageRepository productImageRepository) {
+            ProductImageRepository productImageRepository,
+            NewsRepository newsRepository) {
         return args -> {
             // Đảm bảo có danh mục & thương hiệu VÉLOX STUDIO
             Category veloxCategory = categoryRepository.findAll().stream()
@@ -173,6 +176,44 @@ public class DataSeeder {
                     String imgUrl = "VLX-04".equals(p.getSkuCode()) ? SINGLE_VOLT : (p.getImageMetaJson().contains(SHEET_B) ? SHEET_B : SHEET_A);
                     productImageRepository.save(new ProductImage(null, p, imgUrl));
                 }
+            }
+
+            // Seed 3 bài viết tin tức VÉLOX STUDIO nếu bảng news đang trống
+            if (newsRepository.count() == 0) {
+                News n1 = new News();
+                n1.setTitle("Công nghệ đệm Plushfoam Nitơ: Bước tiến mới cho runner Việt");
+                n1.setSlug("cong-nghe-dem-plushfoam-nito");
+                n1.setCategory("Công nghệ");
+                n1.setSummary("Tìm hiểu cách bọt nitơ siêu nhẹ giúp hoàn trả 84% năng lượng và giảm áp lực khớp gối trên cự ly 21K – 42K.");
+                n1.setContent("Đế đệm Plushfoam thế hệ mới của VÉLOX STUDIO sử dụng quy trình bơm nitơ áp suất cao để tạo cấu trúc bọt đồng nhất.\n\nNhờ đó, mỗi đôi giày giữ được trọng lượng chỉ từ 208g–224g nhưng vẫn êm ái rõ rệt ở những km cuối.\n\nKết hợp với mặt đế GripLock Carbon đa hướng, giày mang lại độ bám chắc chắn cả trên mặt đường nhựa khô lẫn đường ẩm sau mưa.");
+                n1.setThumbnailUrl(SINGLE_VOLT);
+                n1.setAuthor("VÉLOX Lab");
+                n1.setPublished(true);
+                n1.setViews(128);
+
+                News n2 = new News();
+                n2.setTitle("Hướng dẫn chọn size giày chạy bộ chuẩn theo chiều dài bàn chân");
+                n2.setSlug("huong-dan-chon-size-giay-chay-bo");
+                n2.setCategory("Hướng dẫn");
+                n2.setSummary("Khi chạy đường dài bàn chân thường nở thêm 0.5–1cm. Đây là mẹo chọn size EU thoải mái nhất để tránh đau móng.");
+                n2.setContent("Để chọn đúng size giày chạy bộ, bạn nên đo chiều dài bàn chân vào cuối ngày — lúc chân có kích thước lớn nhất.\n\nHãy đặt gót chân sát tường, đánh dấu điểm dài nhất của ngón chân và cộng thêm khoảng 0.5cm đến 1cm dự phòng.\n\nNếu bạn đang chạy cự ly bán marathon (21K) trở lên, hãy ưu tiên tăng thêm 0.5 size so với giày đi lại hằng ngày.");
+                n2.setThumbnailUrl(SHEET_A);
+                n2.setAuthor("Coach Minh Quân");
+                n2.setPublished(true);
+                n2.setViews(94);
+
+                News n3 = new News();
+                n3.setTitle("Ra mắt bộ sưu tập 12 phối màu VÉLOX STUDIO mùa cuối năm");
+                n3.setSlug("ra-mat-bo-suu-tap-12-phoi-mau-velox");
+                n3.setCategory("Tin tức");
+                n3.setSummary("Từ Volt Surge bứt tốc đến Polar Glide tối giản — khám phá bảng màu mới nhất lấy cảm hứng từ thiên nhiên và đường chạy đêm.");
+                n3.setContent("Mùa giải cuối năm, VÉLOX STUDIO giới thiệu trọn bộ 12 phối màu thuộc hai nhóm chính: Tốc độ (speed) và Đường dài (long).\n\nTất cả đều được trang bị thân lưới AeroKnit 3D thoáng khí tối đa, dễ phối đồ hằng ngày lẫn thi đấu chuyên nghiệp.\n\nBạn có thể đặt mua trực tuyến ngay trên cửa hàng và theo dõi lịch sử đơn hàng trực tiếp trong trang tài khoản.");
+                n3.setThumbnailUrl(SHEET_B);
+                n3.setAuthor("VÉLOX Editorial");
+                n3.setPublished(true);
+                n3.setViews(215);
+
+                newsRepository.saveAll(List.of(n1, n2, n3));
             }
         };
     }

@@ -45,6 +45,11 @@ export default function ProductAdminPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [imgMode, setImgMode] = useState("upload"); // "upload" | "url"
   const [dragOver, setDragOver] = useState(false);
+  const [gallery, setGallery] = useState([]);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+  const [galleryUrlInput, setGalleryUrlInput] = useState("");
+  const [gallerySaving, setGallerySaving] = useState(false);
+  const galleryFileRef = useRef(null);
 
   const [keyword, setKeyword] = useState("");
   const [filterCategoryId, setFilterCategoryId] = useState("");
@@ -112,7 +117,10 @@ export default function ProductAdminPage() {
     setEditingId(null);
     setForm(EMPTY_FORM);
     setImgMode("upload");
+    setGallery([]);
+    setGalleryUrlInput("");
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (galleryFileRef.current) galleryFileRef.current.value = "";
   };
 
   const openCreateModal = () => {
@@ -127,9 +135,23 @@ export default function ProductAdminPage() {
     resetForm();
   };
 
+  const loadGallery = async (productId) => {
+    try {
+      setGalleryLoading(true);
+      const list = await productService.getImagesByProductId(productId);
+      setGallery(Array.isArray(list) ? list : []);
+    } catch {
+      setGallery([]);
+    } finally {
+      setGalleryLoading(false);
+    }
+  };
+
   const handleEdit = (p) => {
     const parsedImg = parseImageMeta(p);
     setEditingId(p.id);
+    setGalleryUrlInput("");
+    loadGallery(p.id);
     setForm({
       name: p.name || "",
       price: p.price ?? "",
@@ -236,6 +258,95 @@ export default function ProductAdminPage() {
       imageMetaJson: "",
     }));
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const compressFileToDataUrl = (file, maxDim = 1000) =>
+    new Promise((resolve, reject) => {
+      if (!file.type.startsWith("image/")) {
+        reject(new Error("Chỉ chấp nhận tệp hình ảnh (PNG, JPG, WebP...)."));
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        reject(new Error("Dung lượng ảnh gốc tối đa 5MB."));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const raw = String(reader.result || "");
+        if (file.type === "image/svg+xml" || raw.length < 160000) {
+          resolve(raw);
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          const webp = canvas.toDataURL("image/webp", 0.82);
+          resolve(webp && webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/jpeg", 0.82));
+        };
+        img.onerror = () => reject(new Error("Không thể xử lý tệp ảnh."));
+        img.src = raw;
+      };
+      reader.onerror = () => reject(new Error("Không thể đọc tệp ảnh."));
+      reader.readAsDataURL(file);
+    });
+
+  const handleAddGalleryFiles = async (fileList) => {
+    if (!editingId || !fileList?.length) return;
+    try {
+      setGallerySaving(true);
+      setError("");
+      for (const file of Array.from(fileList)) {
+        const dataUrl = await compressFileToDataUrl(file, 1000);
+        await productService.createImage({ productId: editingId, imageUrl: dataUrl });
+      }
+      await loadGallery(editingId);
+      setSuccess("Đã thêm ảnh phụ vào product_images.");
+    } catch (err) {
+      setError(extractErrorMessage(err, err.message || "Không thể tải ảnh phụ lên."));
+    } finally {
+      setGallerySaving(false);
+      if (galleryFileRef.current) galleryFileRef.current.value = "";
+    }
+  };
+
+  const handleAddGalleryUrl = async () => {
+    const clean = galleryUrlInput.trim();
+    if (!editingId || !clean) return;
+    try {
+      setGallerySaving(true);
+      setError("");
+      await productService.createImage({ productId: editingId, imageUrl: clean });
+      setGalleryUrlInput("");
+      await loadGallery(editingId);
+      setSuccess("Đã thêm link ảnh phụ vào product_images.");
+    } catch (err) {
+      setError(extractErrorMessage(err, "Không thể lưu link ảnh phụ."));
+    } finally {
+      setGallerySaving(false);
+    }
+  };
+
+  const handleDeleteGalleryImage = async (imgId) => {
+    if (!editingId) return;
+    try {
+      setGallerySaving(true);
+      setError("");
+      await productService.removeImage(imgId);
+      await loadGallery(editingId);
+    } catch (err) {
+      setError(extractErrorMessage(err, "Không thể xóa ảnh phụ."));
+    } finally {
+      setGallerySaving(false);
+    }
   };
 
   const previewShoe = parseImageMeta({
@@ -780,6 +891,127 @@ export default function ProductAdminPage() {
                   onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
                   placeholder="Mô tả chi tiết sản phẩm..."
                 />
+              </div>
+
+              {/* Quản lý nhiều ảnh phụ (product_images) */}
+              <div
+                style={{
+                  border: "1px solid var(--ad-line)",
+                  borderRadius: 10,
+                  padding: "10px 12px",
+                  background: "var(--ad-bg)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ad-ink)" }}>
+                    Bộ sưu tập ảnh phụ (<code>product_images</code>)
+                  </span>
+                  {editingId && (
+                    <span style={{ fontSize: 11.5, color: "var(--ad-muted)" }}>
+                      {gallery.length} ảnh
+                    </span>
+                  )}
+                </div>
+
+                {!editingId ? (
+                  <small style={{ fontSize: 11.5, color: "var(--ad-muted)" }}>
+                    Lưu sản phẩm mới trước, sau đó bấm <strong>Sửa</strong> để tải lên nhiều ảnh phụ (hiển thị dạng gallery ở trang chi tiết).
+                  </small>
+                ) : (
+                  <>
+                    {galleryLoading ? (
+                      <small style={{ fontSize: 12, color: "var(--ad-muted)" }}>Đang tải danh sách ảnh phụ...</small>
+                    ) : gallery.length > 0 ? (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        {gallery.map((img) => (
+                          <div
+                            key={img.id}
+                            style={{
+                              position: "relative",
+                              width: 72,
+                              height: 58,
+                              borderRadius: 8,
+                              overflow: "hidden",
+                              border: "1px solid var(--ad-line)",
+                              background: "#fff",
+                            }}
+                          >
+                            <img
+                              src={img.imageUrl}
+                              alt={`Ảnh phụ #${img.id}`}
+                              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                            />
+                            <button
+                              type="button"
+                              disabled={gallerySaving}
+                              onClick={() => handleDeleteGalleryImage(img.id)}
+                              title="Xóa ảnh này"
+                              style={{
+                                position: "absolute",
+                                top: 3,
+                                right: 3,
+                                width: 20,
+                                height: 20,
+                                borderRadius: "50%",
+                                border: "none",
+                                background: "rgba(22,22,21,0.78)",
+                                color: "#fff",
+                                fontSize: 12,
+                                lineHeight: 1,
+                                cursor: "pointer",
+                                display: "grid",
+                                placeItems: "center",
+                              }}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <small style={{ fontSize: 11.5, color: "var(--ad-muted)" }}>
+                        Chưa có ảnh phụ nào cho sản phẩm này.
+                      </small>
+                    )}
+
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                      <input
+                        type="url"
+                        value={galleryUrlInput}
+                        onChange={(e) => setGalleryUrlInput(e.target.value)}
+                        placeholder="Dán link HTTP ảnh phụ..."
+                        style={{ flex: 1, minWidth: 160 }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        disabled={gallerySaving || !galleryUrlInput.trim()}
+                        onClick={handleAddGalleryUrl}
+                      >
+                        + Thêm link
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={gallerySaving}
+                        onClick={() => galleryFileRef.current?.click()}
+                      >
+                        {gallerySaving ? "Đang tải..." : "+ Tải nhiều ảnh"}
+                      </button>
+                      <input
+                        ref={galleryFileRef}
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        style={{ display: "none" }}
+                        onChange={(e) => handleAddGalleryFiles(e.target.files)}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
 
               <details

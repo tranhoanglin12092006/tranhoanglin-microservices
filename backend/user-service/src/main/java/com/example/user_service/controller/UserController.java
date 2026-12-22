@@ -1,5 +1,6 @@
 package com.example.user_service.controller;
 
+import com.example.user_service.dto.ChangePasswordRequest;
 import com.example.user_service.dto.RoleUpdateRequest;
 import com.example.user_service.dto.UserRequest;
 import com.example.user_service.dto.UserResponse;
@@ -62,6 +63,14 @@ public class UserController {
     @PatchMapping("/{id}/role")
     public UserResponse updateRole(@PathVariable Long id, @Valid @RequestBody RoleUpdateRequest request) {
         return service.updateRole(id, request);
+    }
+
+    @PatchMapping("/{id}/password")
+    public ResponseEntity<java.util.Map<String, String>> changePassword(
+            @PathVariable Long id,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        service.changePassword(id, request);
+        return ResponseEntity.ok(java.util.Map.of("message", "Đổi mật khẩu thành công"));
     }
 
     @DeleteMapping("/{id}")

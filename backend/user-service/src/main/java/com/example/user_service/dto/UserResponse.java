@@ -8,6 +8,7 @@ public record UserResponse(
         String fullName,
         String email,
         String phone,
+        String address,
         String role,
         String tier,
         String department,

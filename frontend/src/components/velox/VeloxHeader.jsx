@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import VeloxIcon from "./VeloxIcons";
-import VeloxAuthModal, { readStoredUser, writeStoredUser } from "./VeloxAuthModal";
+import { readStoredUser, writeStoredUser } from "./VeloxAuthModal";
 
 export default function VeloxHeader({
   isHome = true,
@@ -24,7 +24,6 @@ export default function VeloxHeader({
   cartBtnRef,
 }) {
   const [user, setUser] = useState(readStoredUser);
-  const [authModal, setAuthModal] = useState({ open: false, mode: "login" });
 
   useEffect(() => {
     const syncUser = () => setUser(readStoredUser());
@@ -35,16 +34,6 @@ export default function VeloxHeader({
       window.removeEventListener("storage", syncUser);
     };
   }, []);
-
-  const openLogin = () => {
-    onCloseMobileNav?.();
-    setAuthModal({ open: true, mode: "login" });
-  };
-
-  const openRegister = () => {
-    onCloseMobileNav?.();
-    setAuthModal({ open: true, mode: "register" });
-  };
 
   const handleLogout = () => {
     writeStoredUser(null);
@@ -103,6 +92,12 @@ export default function VeloxHeader({
             </NavLink>
             <NavLink to="/products" className={({ isActive }) => (isActive ? "active" : "")}>
               Sản phẩm
+            </NavLink>
+            <NavLink to="/news" className={({ isActive }) => (isActive ? "active" : "")}>
+              Tin tức
+            </NavLink>
+            <NavLink to="/contact" className={({ isActive }) => (isActive ? "active" : "")}>
+              Liên hệ
             </NavLink>
             <NavLink to="/admin" className={({ isActive }) => (isActive ? "active" : "")}>
               Quản trị
@@ -173,28 +168,33 @@ export default function VeloxHeader({
 
             {user ? (
               <div className="nav-auth-user">
-                <span className="nav-user-pill" title={user.email || user.fullName}>
+                <Link
+                  to="/profile"
+                  className="nav-user-pill"
+                  title="Xem hồ sơ, đổi mật khẩu & lịch sử đơn hàng"
+                  style={{ textDecoration: "none" }}
+                >
                   <span className="nav-user-avatar">
                     {(user.fullName || user.email || "U").trim().charAt(0).toUpperCase()}
                   </span>
                   <span className="nav-user-name">{user.fullName || user.email}</span>
-                </span>
+                </Link>
                 <button type="button" className="nav-auth-btn" onClick={handleLogout}>
                   Đăng xuất
                 </button>
               </div>
             ) : (
               <div className="nav-auth-group">
-                <button type="button" className="nav-auth-btn" onClick={openLogin}>
+                <Link to="/login" className="nav-auth-btn" onClick={onCloseMobileNav}>
                   Đăng nhập
-                </button>
-                <button
-                  type="button"
+                </Link>
+                <Link
+                  to="/register"
                   className="nav-auth-btn nav-auth-btn-primary"
-                  onClick={openRegister}
+                  onClick={onCloseMobileNav}
                 >
                   Đăng ký
-                </button>
+                </Link>
               </div>
             )}
           </div>
@@ -222,6 +222,8 @@ export default function VeloxHeader({
         <nav className="mobile-nav-links">
           <Link to="/" onClick={onCloseMobileNav}>Trang chủ</Link>
           <Link to="/products" onClick={onCloseMobileNav}>Sản phẩm</Link>
+          <Link to="/news" onClick={onCloseMobileNav}>Tin tức</Link>
+          <Link to="/contact" onClick={onCloseMobileNav}>Liên hệ</Link>
           <Link to="/admin" onClick={onCloseMobileNav}>Trang Quản trị</Link>
           <button type="button" onClick={() => onOpenTrack?.()}>
             <VeloxIcon name="package" />
@@ -232,24 +234,21 @@ export default function VeloxHeader({
             Bảng quy đổi size
           </button>
           {user ? (
-            <button type="button" onClick={handleLogout}>
-              Đăng xuất ({user.fullName || user.email})
-            </button>
+            <>
+              <Link to="/profile" onClick={onCloseMobileNav}>Hồ sơ &amp; Đổi mật khẩu</Link>
+              <Link to="/profile?tab=orders" onClick={onCloseMobileNav}>Lịch sử đơn hàng</Link>
+              <button type="button" onClick={handleLogout}>
+                Đăng xuất ({user.fullName || user.email})
+              </button>
+            </>
           ) : (
             <>
-              <button type="button" onClick={openLogin}>Đăng nhập</button>
-              <button type="button" onClick={openRegister}>Đăng ký</button>
+              <Link to="/login" onClick={onCloseMobileNav}>Đăng nhập</Link>
+              <Link to="/register" onClick={onCloseMobileNav}>Đăng ký</Link>
             </>
           )}
         </nav>
       </aside>
-
-      <VeloxAuthModal
-        open={authModal.open}
-        initialMode={authModal.mode}
-        onClose={() => setAuthModal((prev) => ({ ...prev, open: false }))}
-        onAuthSuccess={(loggedInUser) => setUser(loggedInUser)}
-      />
     </>
   );
 }

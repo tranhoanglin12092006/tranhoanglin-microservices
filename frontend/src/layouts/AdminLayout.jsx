@@ -128,6 +128,8 @@ const NAV_GROUPS = [
       { to: "/admin/promotions", icon: "promotions", text: "Khuyến mãi" },
       { to: "/admin/users", icon: "users", text: "Người dùng & Quyền" },
       { to: "/admin/notifications", icon: "notifications", text: "Thông báo" },
+      { to: "/admin/news", icon: "orders", text: "Tin tức" },
+      { to: "/admin/contacts", icon: "notifications", text: "Liên hệ" },
     ],
   },
 ];
@@ -143,6 +145,8 @@ const PAGE_TITLES = {
   "/admin/promotions": "Khuyến mãi",
   "/admin/users": "Người dùng & Quyền",
   "/admin/notifications": "Thông báo",
+  "/admin/news": "Tin tức",
+  "/admin/contacts": "Liên hệ",
 };
 
 export default function AdminLayout() {

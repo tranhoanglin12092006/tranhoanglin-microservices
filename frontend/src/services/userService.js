@@ -10,6 +10,7 @@ export const userService = {
   create: async (data) => (await userApi.post("/users", data)).data,
   update: async (id, data) => (await userApi.put(`/users/${id}`, data)).data,
   updateRole: async (id, role) => (await userApi.patch(`/users/${id}/role`, { role })).data,
+  changePassword: async (id, data) => (await userApi.patch(`/users/${id}/password`, data)).data,
   remove: async (id) => {
     await userApi.delete(`/users/${id}`);
   },

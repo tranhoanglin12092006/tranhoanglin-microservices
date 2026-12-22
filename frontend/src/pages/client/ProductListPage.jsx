@@ -7,6 +7,7 @@ import { productService } from "../../services/productService";
 import { cartService } from "../../services/cartService";
 import { orderService } from "../../services/orderService";
 import { getCurrentUser } from "../../services/authService";
+import { readStoredUser } from "../../components/velox/VeloxAuthModal";
 
 const PURPOSE_TABS = [
   { key: "all", label: "Tất cả" },
@@ -25,7 +26,7 @@ export default function ProductListPage({
   onReplaceCart,
 }) {
   const navigate = useNavigate();
-  const currentUser = useMemo(() => getCurrentUser(), []);
+  const currentUser = useMemo(() => readStoredUser() || getCurrentUser(), []);
 
   const [products, setProducts] = useState([]);
   const [fetching, setFetching] = useState(true);
@@ -40,10 +41,13 @@ export default function ProductListPage({
   const [purposeFilter, setPurposeFilter] = useState("all");
   const [priceFilter, setPriceFilter] = useState("all");
   const [sortBy, setSortBy] = useState("default");
-  const [customerInfo, setCustomerInfo] = useState({
-    customerName: "",
-    phone: "",
-    shippingAddress: "",
+  const [customerInfo, setCustomerInfo] = useState(() => {
+    const u = readStoredUser();
+    return {
+      customerName: u?.fullName || "",
+      phone: u?.phone || "",
+      shippingAddress: u?.address || "",
+    };
   });
 
   // Tải sản phẩm thật + đồng bộ giỏ hàng thật từ Order Service (:8082)

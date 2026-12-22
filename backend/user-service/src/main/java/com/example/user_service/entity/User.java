@@ -32,6 +32,9 @@ public class User {
     @Column(name = "phone", length = 20, nullable = false)
     private String phone;
 
+    @Column(name = "address", length = 500)
+    private String address;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "role", length = 30, nullable = false)
     private Role role;
@@ -47,4 +50,18 @@ public class User {
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
+    public User(Long id, String fullName, String email, String password, String phone,
+                Role role, String tier, String department, Boolean active, LocalDateTime createdAt) {
+        this.id = id;
+        this.fullName = fullName;
+        this.email = email;
+        this.password = password;
+        this.phone = phone;
+        this.role = role;
+        this.tier = tier;
+        this.department = department;
+        this.active = active;
+        this.createdAt = createdAt;
+    }
 }

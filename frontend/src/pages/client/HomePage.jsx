@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import "../../styles/veloxHome.css";
 import {
   ADDONS,
@@ -14,7 +15,8 @@ import {
 import { productService } from "../../services/productService";
 import { cartService } from "../../services/cartService";
 import { orderService } from "../../services/orderService";
-import { getCurrentUser } from "../../services/authService";
+import { readStoredUser } from "../../components/velox/VeloxAuthModal";
+import { loadHomeCart, saveHomeCart } from "../../utils/cartStorage";
 import { VeloxIconSprite } from "../../components/velox/VeloxIcons";
 import VeloxHeader from "../../components/velox/VeloxHeader";
 import VeloxHeroStage from "../../components/velox/VeloxHeroStage";
@@ -40,8 +42,11 @@ const TRACKED_SECTION_IDS = [
 ];
 
 export default function HomePage() {
+  const navigate = useNavigate();
   const initial = useMemo(() => loadVeloxStore(), []);
-  const currentUser = useMemo(() => getCurrentUser(), []);
+  const [authUser, setAuthUser] = useState(readStoredUser);
+  const initialUserCart = useMemo(() => loadHomeCart(readStoredUser()), []);
+  const currentUser = authUser;
 
   // Chỉ sử dụng sản phẩm thật từ Product Service (:8081), không fallback dữ liệu mẫu
   const [catalog, setCatalog] = useState([]);
@@ -50,9 +55,9 @@ export default function HomePage() {
   const [fetchError, setFetchError] = useState("");
   const [backendCartId, setBackendCartId] = useState(null);
 
-  // Trạng thái lưu trữ lâu dài (localStorage)
-  const [cart, setCart] = useState(initial.cart);
-  const [cartAddons, setCartAddons] = useState(initial.addons);
+  // Giỏ hàng tách riêng theo từng tài khoản trong localStorage
+  const [cart, setCart] = useState(initialUserCart.cart);
+  const [cartAddons, setCartAddons] = useState(initialUserCart.addons);
   const [wished, setWished] = useState(() => new Set(initial.wished));
   const [memberPoints, setMemberPoints] = useState(initial.points);
   const [orders, setOrders] = useState(initial.orders);
@@ -130,6 +135,12 @@ export default function HomePage() {
       setLoadingProducts(false);
     }
 
+    // Chỉ đồng bộ giỏ hàng backend khi người dùng đã đăng nhập
+    if (!currentUser?.id) {
+      setBackendCartId(null);
+      return;
+    }
+
     try {
       const backendCart = await cartService.getOrCreateCart(currentUser.id);
       if (!backendCart?.id) return;
@@ -152,13 +163,55 @@ export default function HomePage() {
           })
           .filter(Boolean);
         setCart(hydrated);
-      } else {
-        setCart([]);
       }
     } catch {
       setBackendCartId(null);
     }
-  }, [currentUser.id]);
+  }, [currentUser?.id]);
+
+  // Đồng bộ tài khoản & giỏ hàng khi đăng nhập / đăng xuất
+  useEffect(() => {
+    const syncAuth = () => {
+      const nextUser = readStoredUser();
+      setAuthUser(nextUser);
+      if (nextUser) {
+        const saved = loadHomeCart(nextUser);
+        setCart(saved.cart);
+        setCartAddons(saved.addons);
+      } else {
+        // Không xóa giỏ hàng đã lưu trong localStorage; chỉ làm trống UI khi đăng xuất
+        setCart([]);
+        setCartAddons([]);
+        setBackendCartId(null);
+        setActivePanel((p) => (p === "cartDrawer" ? null : p));
+      }
+    };
+    window.addEventListener("velox-auth-change", syncAuth);
+    window.addEventListener("storage", syncAuth);
+    return () => {
+      window.removeEventListener("velox-auth-change", syncAuth);
+      window.removeEventListener("storage", syncAuth);
+    };
+  }, []);
+
+  // Tự động lưu giỏ hàng riêng của tài khoản đang đăng nhập vào localStorage
+  useEffect(() => {
+    if (authUser) {
+      saveHomeCart(authUser, cart, cartAddons);
+    }
+  }, [authUser, cart, cartAddons]);
+
+  const requireLoginForCart = useCallback(
+    (msg = "Vui lòng đăng nhập để sử dụng giỏ hàng.") => {
+      if (!readStoredUser()) {
+        showToast(msg);
+        navigate("/login", { state: { from: "/", notice: msg } });
+        return false;
+      }
+      return true;
+    },
+    [navigate, showToast]
+  );
 
   useEffect(() => {
     bootstrapFromBackend();
@@ -199,8 +252,6 @@ export default function HomePage() {
       localStorage.setItem(
         LS_KEY,
         JSON.stringify({
-          cart,
-          addons: cartAddons,
           wished: Array.from(wished),
           points: memberPoints,
           orders,
@@ -214,7 +265,7 @@ export default function HomePage() {
     } catch {
       // ignore storage errors
     }
-  }, [cart, cartAddons, wished, memberPoints, orders, recent, bookings, reviews, revVotes, uiTheme]);
+  }, [wished, memberPoints, orders, recent, bookings, reviews, revVotes, uiTheme]);
 
   // Tính tổng tiền & số lượng giỏ hàng
   const { cartSub, cartDisc, cartTotal, cartCount } = useMemo(() => {
@@ -291,8 +342,11 @@ export default function HomePage() {
   // Thêm vào giỏ + đồng bộ lên Order Service (/api/cart-items)
   const addToCart = useCallback(
     async (idx, size = selectedSize) => {
+      if (!requireLoginForCart("Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.")) {
+        return false;
+      }
       const shoe = catalog[idx];
-      if (!shoe) return;
+      if (!shoe) return false;
       const productId = shoe.productId;
       const existingItem = cart.find((it) => it.idx === idx && it.size === size);
       const nextQty = existingItem ? existingItem.qty + 1 : 1;
@@ -340,7 +394,7 @@ export default function HomePage() {
         }
       }
     },
-    [backendCartId, cart, catalog, selectedSize, showToast]
+    [backendCartId, cart, catalog, requireLoginForCart, selectedSize, showToast]
   );
 
   const handleChangeItemQty = useCallback(
@@ -394,10 +448,11 @@ export default function HomePage() {
 
   const addToCartAndOpenCart = useCallback(
     (idx, size = selectedSize) => {
+      if (!requireLoginForCart("Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.")) return;
       addToCart(idx, size);
       setActivePanel("cartDrawer");
     },
-    [addToCart, selectedSize]
+    [addToCart, requireLoginForCart, selectedSize]
   );
 
   const toggleWish = useCallback(
@@ -421,6 +476,7 @@ export default function HomePage() {
 
   const triggerHeroAddToBag = useCallback(
     (onAfter) => {
+      if (!requireLoginForCart("Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.")) return;
       setAutoplayPlaying(false);
       const s = catalog[safeCur] || SHOES[0];
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -699,7 +755,10 @@ export default function HomePage() {
         onOpenTrack={openTrackModal}
         onOpenMember={() => setActivePanel("memberModal")}
         onOpenWish={() => setActivePanel("wishDrawer")}
-        onOpenCart={() => setActivePanel("cartDrawer")}
+        onOpenCart={() => {
+          if (!requireLoginForCart("Vui lòng đăng nhập để xem giỏ hàng.")) return;
+          setActivePanel("cartDrawer");
+        }}
         onOpenSize={() => setActivePanel("sizeModal")}
         cartBtnRef={cartBtnRef}
       />
@@ -966,8 +1025,8 @@ export default function HomePage() {
           if (dataSource === "api" && backendItems.length > 0) {
             try {
               const result = await orderService.create({
-                customerId: currentUser.id,
-                customerName: customerName || currentUser.fullName,
+                customerId: currentUser?.id,
+                customerName: customerName || currentUser?.fullName,
                 shippingAddress: shippingAddress || undefined,
                 phone: phone || undefined,
                 voucherCode: promoCodeApplied || undefined,

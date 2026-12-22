@@ -64,7 +64,8 @@ export default function ProductCard({ product, onAddToCart }) {
       : "";
 
   const handleAdd = () => {
-    onAddToCart(product, 1);
+    const addedOk = onAddToCart(product, 1);
+    if (addedOk === false) return;
     setAdded(true);
     setTimeout(() => setAdded(false), 1000);
   };

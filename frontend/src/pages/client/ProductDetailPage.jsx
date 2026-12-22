@@ -121,7 +121,8 @@ export default function ProductDetailPage({ onAddToCart }) {
 
   const handleAdd = () => {
     if (isOut) return;
-    onAddToCart(product, Math.max(1, Number(qty) || 1));
+    const addedOk = onAddToCart(product, Math.max(1, Number(qty) || 1));
+    if (addedOk === false) return;
     setAddedMsg("Đã thêm vào giỏ hàng!");
     setTimeout(() => setAddedMsg(""), 2200);
   };

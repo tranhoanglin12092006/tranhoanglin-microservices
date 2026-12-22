@@ -4,6 +4,7 @@ import "../styles/veloxHome.css";
 import { LS_KEY } from "../data/veloxData";
 import { VeloxIconSprite } from "../components/velox/VeloxIcons";
 import VeloxHeader from "../components/velox/VeloxHeader";
+import { readStoredUser } from "../components/velox/VeloxAuthModal";
 
 function readStoredMeta() {
   try {
@@ -99,10 +100,25 @@ export default function ClientLayout({ cartCount }) {
         onOpenSearch={() => navigate("/#collection")}
         onToggleTheme={toggleTheme}
         onOpenShortcuts={() => navigate("/")}
-        onOpenTrack={() => navigate("/")}
+        onOpenTrack={() =>
+          navigate(readStoredUser() ? "/profile?tab=orders" : "/login", {
+            state: readStoredUser()
+              ? undefined
+              : { from: "/profile?tab=orders", notice: "Vui lòng đăng nhập để xem lịch sử đơn hàng." },
+          })
+        }
         onOpenMember={() => navigate("/")}
         onOpenWish={() => navigate("/")}
-        onOpenCart={() => navigate("/products")}
+        onOpenCart={() => {
+          if (!readStoredUser()) {
+            showToast("Vui lòng đăng nhập để xem giỏ hàng.");
+            navigate("/login", {
+              state: { from: pathname, notice: "Vui lòng đăng nhập để sử dụng giỏ hàng." },
+            });
+            return;
+          }
+          navigate("/products");
+        }}
         onOpenSize={() => navigate("/")}
       />
 

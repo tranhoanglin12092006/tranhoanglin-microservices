@@ -33,4 +33,11 @@ export const productService = {
     const list = Array.isArray(response.data) ? response.data : [];
     return list.filter((img) => Number(img.productId) === Number(productId));
   },
+  createImage: async (data) => {
+    const response = await productApi.post("/product-images", data);
+    return response.data;
+  },
+  removeImage: async (id) => {
+    await productApi.delete(`/product-images/${id}`);
+  },
 };

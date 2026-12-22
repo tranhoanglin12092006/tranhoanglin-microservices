@@ -7,6 +7,7 @@ public record AuthResponse(
         String fullName,
         String email,
         String phone,
+        String address,
         String role,
         String tier,
         List<String> permissions,

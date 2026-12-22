@@ -30,6 +30,9 @@ public record UserRequest(
         @Size(max = 100, message = "Phòng ban tối đa 100 ký tự")
         String department,
 
+        @Size(max = 500, message = "Địa chỉ tối đa 500 ký tự")
+        String address,
+
         Boolean active
 ) {
 }

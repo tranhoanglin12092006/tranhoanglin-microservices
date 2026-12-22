@@ -1,10 +1,16 @@
 import { Route, Routes } from "react-router-dom";
 import ClientLayout from "../layouts/ClientLayout";
 import AdminLayout from "../layouts/AdminLayout";
+import AdminGuard from "../components/AdminGuard";
 import HomePage from "../pages/client/HomePage";
 import ProductListPage from "../pages/client/ProductListPage";
 import ProductDetailPage from "../pages/client/ProductDetailPage";
 import OrderSuccessPage from "../pages/client/OrderSuccessPage";
+import AuthPage from "../pages/client/AuthPage";
+import ProfilePage from "../pages/client/ProfilePage";
+import NewsListPage from "../pages/client/NewsListPage";
+import NewsDetailPage from "../pages/client/NewsDetailPage";
+import ContactPage from "../pages/client/ContactPage";
 import DashboardPage from "../pages/admin/DashboardPage";
 import CategoryAdminPage from "../pages/admin/CategoryAdminPage";
 import BrandAdminPage from "../pages/admin/BrandAdminPage";
@@ -15,6 +21,8 @@ import InventoryAdminPage from "../pages/admin/InventoryAdminPage";
 import PaymentAdminPage from "../pages/admin/PaymentAdminPage";
 import PromotionAdminPage from "../pages/admin/PromotionAdminPage";
 import NotificationAdminPage from "../pages/admin/NotificationAdminPage";
+import NewsAdminPage from "../pages/admin/NewsAdminPage";
+import ContactAdminPage from "../pages/admin/ContactAdminPage";
 
 export default function AppRoutes({
   selectedProducts,
@@ -48,9 +56,22 @@ export default function AppRoutes({
           element={<ProductDetailPage onAddToCart={onAddToCart} />}
         />
         <Route path="/order-success" element={<OrderSuccessPage />} />
+        <Route path="/login" element={<AuthPage mode="login" />} />
+        <Route path="/register" element={<AuthPage mode="register" />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/news" element={<NewsListPage />} />
+        <Route path="/news/:id" element={<NewsDetailPage />} />
+        <Route path="/contact" element={<ContactPage />} />
       </Route>
 
-      <Route path="/admin" element={<AdminLayout />}>
+      <Route
+        path="/admin"
+        element={
+          <AdminGuard>
+            <AdminLayout />
+          </AdminGuard>
+        }
+      >
         <Route index element={<DashboardPage />} />
         <Route path="categories" element={<CategoryAdminPage />} />
         <Route path="brands" element={<BrandAdminPage />} />
@@ -61,6 +82,8 @@ export default function AppRoutes({
         <Route path="payments" element={<PaymentAdminPage />} />
         <Route path="promotions" element={<PromotionAdminPage />} />
         <Route path="notifications" element={<NotificationAdminPage />} />
+        <Route path="news" element={<NewsAdminPage />} />
+        <Route path="contacts" element={<ContactAdminPage />} />
       </Route>
     </Routes>
   );

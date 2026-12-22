@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import VeloxIcon from "./VeloxIcons";
 import VeloxFitImg from "./VeloxFitImg";
+import { readStoredUser } from "./VeloxAuthModal";
 import {
   EU_SIZES,
   SHOP_CONFIG,
@@ -89,8 +90,19 @@ export default function VeloxModals({
       setTimeout(() => searchInputRef.current?.focus(), 60);
     } else if (activePanel === "checkoutModal") {
       setPlacedOrderCode("");
+      const u = readStoredUser();
+      if (u) {
+        setChkName(u.fullName || "");
+        setChkPhone(u.phone || "");
+        setChkAddr(u.address || "");
+      }
     } else if (activePanel === "bookingModal") {
       setBookingDone(null);
+      const u = readStoredUser();
+      if (u) {
+        setBookName((prev) => prev || u.fullName || "");
+        setBookPhone((prev) => prev || u.phone || "");
+      }
     }
   }, [activePanel]);
 

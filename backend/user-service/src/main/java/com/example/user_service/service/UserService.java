@@ -68,6 +68,7 @@ public class UserService {
                 : "123456";
         user.setPassword(hashPassword(rawPassword));
         user.setPhone(request.phone().trim());
+        user.setAddress(request.address() != null && !request.address().isBlank() ? request.address().trim() : null);
         user.setRole(assignedRole);
         user.setTier(request.tier() != null && !request.tier().isBlank()
                 ? request.tier().trim().toUpperCase()
@@ -92,6 +93,9 @@ public class UserService {
             existing.setPassword(hashPassword(request.password()));
         }
         existing.setPhone(request.phone().trim());
+        if (request.address() != null) {
+            existing.setAddress(request.address().isBlank() ? null : request.address().trim());
+        }
         if (request.role() != null && !request.role().isBlank()) {
             existing.setRole(parseRole(request.role()));
         }
@@ -112,6 +116,16 @@ public class UserService {
         return toResponse(repository.save(existing));
     }
 
+    public void changePassword(Long id, ChangePasswordRequest request) {
+        User existing = findOrThrow(id);
+        String currentHashed = hashPassword(request.currentPassword());
+        if (!existing.getPassword().equals(currentHashed)) {
+            throw new IllegalArgumentException("Mật khẩu hiện tại không chính xác");
+        }
+        existing.setPassword(hashPassword(request.newPassword()));
+        repository.save(existing);
+    }
+
     public void delete(Long id) {
         repository.delete(findOrThrow(id));
     }
@@ -125,6 +139,7 @@ public class UserService {
                 Role.CUSTOMER.name(),
                 "STANDARD",
                 null,
+                null,
                 true
         );
         UserResponse created = create(userReq, Role.CUSTOMER);
@@ -133,6 +148,7 @@ public class UserService {
                 created.fullName(),
                 created.email(),
                 created.phone(),
+                created.address(),
                 created.role(),
                 created.tier(),
                 created.permissions(),
@@ -158,6 +174,7 @@ public class UserService {
                 user.getFullName(),
                 user.getEmail(),
                 user.getPhone(),
+                user.getAddress(),
                 user.getRole().name(),
                 user.getTier(),
                 user.getRole().getPermissions(),
@@ -194,6 +211,7 @@ public class UserService {
                 u.getFullName(),
                 u.getEmail(),
                 u.getPhone(),
+                u.getAddress(),
                 u.getRole().name(),
                 u.getTier(),
                 u.getDepartment(),
