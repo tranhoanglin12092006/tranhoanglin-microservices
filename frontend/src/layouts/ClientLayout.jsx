@@ -3,8 +3,13 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import "../styles/veloxHome.css";
 import { LS_KEY } from "../data/veloxData";
 import { VeloxIconSprite } from "../components/velox/VeloxIcons";
+import VeloxIcon from "../components/velox/VeloxIcons";
 import VeloxHeader from "../components/velox/VeloxHeader";
+import { formatCurrency, parseImageMeta } from "../components/ProductCard";
+import VeloxFitImg from "../components/velox/VeloxFitImg";
 import { readStoredUser } from "../components/velox/VeloxAuthModal";
+import { promotionService } from "../services/promotionService";
+import { extractErrorMessage } from "../components/SimpleCatalogAdmin";
 
 function readStoredMeta() {
   try {
@@ -23,14 +28,137 @@ function readStoredMeta() {
   return { theme: "light", points: 2230, wishCount: 0 };
 }
 
-export default function ClientLayout({ cartCount }) {
+export default function ClientLayout({
+  cartCount,
+  cartItems = [],
+  onUpdateQuantity,
+  onRemoveItem,
+  onClearCart,
+}) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const isHome = pathname === "/";
   const [meta, setMeta] = useState(readStoredMeta);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  const [orderLoading, setOrderLoading] = useState(false);
+  const [orderError, setOrderError] = useState("");
+  const [customerInfo, setCustomerInfo] = useState(() => {
+    const u = readStoredUser();
+    return {
+      customerName: u?.fullName || "",
+      phone: u?.phone || "",
+      shippingAddress: u?.address || "",
+    };
+  });
   const [toastMsg, setToastMsg] = useState("");
   const [scrollPct, setScrollPct] = useState(0);
+  const [vouchers, setVouchers] = useState([]);
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedVoucher, setAppliedVoucher] = useState(null);
+  const [promoError, setPromoError] = useState("");
+
+  useEffect(() => {
+    if (!cartDrawerOpen) return;
+    promotionService
+      .getAll()
+      .then((list) => {
+        if (Array.isArray(list)) {
+          setVouchers(list.filter((v) => v.active !== false));
+        }
+      })
+      .catch(() => {
+        // giữ trống nếu promotion-service (:8087) chưa chạy
+      });
+  }, [cartDrawerOpen]);
+
+  async function handleApplyVoucher(rawCode) {
+    const code = String(rawCode ?? promoInput).trim().toUpperCase();
+    const subtotal = cartItems.reduce(
+      (sum, it) => sum + Number(it.price || 0) * Number(it.quantity || 1),
+      0
+    );
+    if (!code) {
+      setAppliedVoucher(null);
+      setPromoError("");
+      return;
+    }
+    if (subtotal <= 0) {
+      setPromoError("Giỏ hàng đang trống.");
+      return;
+    }
+    try {
+      setPromoError("");
+      const res = await promotionService.apply({ code, orderAmount: subtotal });
+      setPromoInput(code);
+      setAppliedVoucher({
+        code: res.code || code,
+        discountAmount: Number(res.discountAmount || 0),
+      });
+      showToast(`Đã áp dụng mã ${res.code || code}`);
+    } catch (err) {
+      setAppliedVoucher(null);
+      setPromoError(extractErrorMessage(err, "Mã voucher không hợp lệ hoặc chưa đủ điều kiện."));
+    }
+  }
+
+  // Tự cập nhật thông tin người nhận mỗi khi mở drawer giỏ hàng
+  useEffect(() => {
+    if (!cartDrawerOpen) return undefined;
+    const u = readStoredUser();
+    if (u) {
+      setCustomerInfo({
+        customerName: u.fullName || "",
+        phone: u.phone || "",
+        shippingAddress: u.address || "",
+      });
+    }
+    const onKey = (e) => {
+      if (e.key === "Escape") setCartDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cartDrawerOpen]);
+
+  const handleCustomerChange = (field, value) => {
+    setCustomerInfo((prev) => ({ ...prev, [field]: value }));
+  };
+
+  async function handleCreateOrderFromDrawer() {
+    const u = readStoredUser();
+    if (!u) {
+      setCartDrawerOpen(false);
+      navigate("/login", {
+        state: { from: pathname, notice: "Vui lòng đăng nhập để đặt hàng." },
+      });
+      return;
+    }
+    if (!cartItems.length) return;
+    try {
+      setOrderLoading(true);
+      setOrderError("");
+      const result = await orderService.create({
+        customerId: u.id,
+        customerName: customerInfo.customerName.trim() || u.fullName,
+        phone: customerInfo.phone.trim() || undefined,
+        shippingAddress: customerInfo.shippingAddress.trim() || undefined,
+        items: cartItems.map((product) => ({
+          productId: product.id,
+          quantity: Number(product.quantity),
+        })),
+      });
+      onClearCart?.();
+      setCartDrawerOpen(false);
+      navigate("/order-success", { state: { order: result } });
+    } catch (err) {
+      setOrderError(
+        err.response?.data?.message ||
+          "Không thể đặt hàng! Vui lòng kiểm tra Order Service (8082)."
+      );
+    } finally {
+      setOrderLoading(false);
+    }
+  }
 
   useEffect(() => {
     setMeta(readStoredMeta());
@@ -67,8 +195,8 @@ export default function ClientLayout({ cartCount }) {
   };
 
   const copyPromo = () => {
-    navigator.clipboard?.writeText("VELOX20").catch(() => {});
-    showToast("Đã sao chép mã VELOX20 (-20%)");
+    navigator.clipboard?.writeText("GIAM10").catch(() => {});
+    showToast("Đã sao chép mã GIAM10 (-10%)");
   };
 
   // Trang chủ (/) tự quản lý Header/Footer/Modals VÉLOX đầy đủ
@@ -117,15 +245,206 @@ export default function ClientLayout({ cartCount }) {
             });
             return;
           }
-          navigate("/products");
+          setOrderError("");
+          setCartDrawerOpen(true);
         }}
         onOpenSize={() => navigate("/")}
       />
 
       <div
-        className={`overlay${mobileOpen ? " open" : ""}`}
-        onClick={() => setMobileOpen(false)}
+        className={`overlay${mobileOpen || cartDrawerOpen ? " open" : ""}`}
+        onClick={() => {
+          setMobileOpen(false);
+          setCartDrawerOpen(false);
+        }}
       />
+
+      {/* Drawer Giỏ hàng đồng bộ 100% giao diện với VeloxDrawers trang chủ */}
+      <aside
+        className={`drawer${cartDrawerOpen ? " open" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Giỏ hàng"
+        style={{ zIndex: 110 }}
+      >
+        <div className="d-head">
+          <h2>
+            Giỏ hàng (<span className="mono">{cartCount}</span>)
+          </h2>
+          <button
+            type="button"
+            className="close-btn"
+            onClick={() => setCartDrawerOpen(false)}
+            aria-label="Đóng giỏ hàng"
+          >
+            <VeloxIcon name="x" />
+          </button>
+        </div>
+
+        {(() => {
+          const totalAmount = cartItems.reduce(
+            (sum, it) => sum + Number(it.price || 0) * Number(it.quantity || 1),
+            0
+          );
+          const discountAmt = appliedVoucher ? Math.min(totalAmount, appliedVoucher.discountAmount) : 0;
+          const grandTotal = Math.max(0, totalAmount - discountAmt);
+          const remaining = Math.max(0, 3000000 - totalAmount);
+          const shipPct = Math.min(100, (totalAmount / 3000000) * 100);
+          return (
+            <>
+              <div className="d-ship">
+                <div>
+                  {remaining === 0 && totalAmount > 0
+                    ? "Đơn hàng đã đạt miễn phí vận chuyển"
+                    : `Mua thêm ${formatCurrency(remaining)} để miễn phí vận chuyển`}
+                </div>
+                <div className="d-ship-track">
+                  <div className="d-ship-fill" style={{ width: `${shipPct}%` }} />
+                </div>
+              </div>
+
+              <div className="d-body">
+                {cartItems.length === 0 ? (
+                  <div style={{ textAlign: "center", padding: "48px 16px", color: "var(--ink-muted)", fontSize: 14 }}>
+                    Giỏ hàng hiện đang trống
+                  </div>
+                ) : (
+                  cartItems.map((item) => {
+                    const imgShoe = parseImageMeta(item);
+                    return (
+                      <div key={item.id} className="cart-item">
+                        <div className="c-thumb">
+                          {imgShoe?.type === "direct" ? (
+                            <img
+                              src={imgShoe.url}
+                              alt={item.name}
+                              style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 6 }}
+                            />
+                          ) : imgShoe ? (
+                            <VeloxFitImg shoe={imgShoe} width={imgShoe.type === "sheet" ? 1600 : 420} />
+                          ) : null}
+                        </div>
+                        <div className="c-info">
+                          <div className="c-name">
+                            {item.name}
+                            {item.colorName ? ` · ${item.colorName}` : ""}
+                          </div>
+                          {item.size && (
+                            <div className="c-meta">
+                              Size <span className="mono">EU {item.size}</span>
+                            </div>
+                          )}
+                          <div className="c-price">{formatCurrency(item.price)}</div>
+                          <div className="q-row">
+                            <button
+                              type="button"
+                              className="q-btn"
+                              aria-label="Giảm"
+                              onClick={() => onUpdateQuantity?.(item.id, Number(item.quantity || 1) - 1)}
+                            >
+                              <VeloxIcon name="minus" style={{ width: 12, height: 12 }} />
+                            </button>
+                            <span className="mono" style={{ fontSize: 13 }}>
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              className="q-btn"
+                              aria-label="Tăng"
+                              onClick={() => onUpdateQuantity?.(item.id, Number(item.quantity || 1) + 1)}
+                            >
+                              <VeloxIcon name="plus" style={{ width: 12, height: 12 }} />
+                            </button>
+                            <button
+                              type="button"
+                              className="rm-btn"
+                              onClick={() => onRemoveItem?.(item.id)}
+                            >
+                              Xóa
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="d-foot">
+                {vouchers.length > 0 && (
+                  <div className="voucher-chips">
+                    <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>Áp nhanh:</span>
+                    {vouchers.slice(0, 3).map((v) => {
+                      const lbl =
+                        v.discountType === "PERCENT"
+                          ? `-${Number(v.discountValue)}%`
+                          : `-${Math.round(Number(v.discountValue) / 1000)}K`;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          className={`v-chip${appliedVoucher?.code === v.code ? " active" : ""}`}
+                          onClick={() => handleApplyVoucher(v.code)}
+                        >
+                          {v.code} ({lbl})
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="input-row">
+                  <input
+                    type="text"
+                    className="text-input"
+                    value={promoInput}
+                    onChange={(e) => setPromoInput(e.target.value)}
+                    placeholder="Nhập mã giảm giá"
+                    style={{ textTransform: "uppercase" }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => handleApplyVoucher()}
+                  >
+                    Áp dụng
+                  </button>
+                </div>
+                {promoError && (
+                  <div style={{ fontSize: 12, color: "#b91c1c", marginBottom: 6 }}>{promoError}</div>
+                )}
+                <div className="summary-row">
+                  <span>Tạm tính</span>
+                  <span className="mono">{formatCurrency(totalAmount)}</span>
+                </div>
+                {discountAmt > 0 && (
+                  <div className="summary-row discount">
+                    <span>Giảm giá ({appliedVoucher.code})</span>
+                    <span className="mono">−{formatCurrency(discountAmt)}</span>
+                  </div>
+                )}
+                <div className="summary-row total">
+                  <span>Tổng cộng</span>
+                  <span className="mono">{formatCurrency(grandTotal)}</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ width: "100%", marginTop: 10 }}
+                  disabled={cartItems.length === 0}
+                  onClick={() => {
+                    setCartDrawerOpen(false);
+                    navigate("/checkout", {
+                      state: appliedVoucher ? { voucherCode: appliedVoucher.code } : undefined,
+                    });
+                  }}
+                >
+                  Tiến hành thanh toán
+                </button>
+              </div>
+            </>
+          );
+        })()}
+      </aside>
 
       {/* Nội dung trang con */}
       <main style={{ flex: 1, background: "var(--bg)", color: "var(--ink)", padding: "40px 0 64px" }}>

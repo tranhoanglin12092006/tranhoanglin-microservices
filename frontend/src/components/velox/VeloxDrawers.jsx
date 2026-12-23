@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import VeloxIcon from "./VeloxIcons";
 import VeloxFitImg from "./VeloxFitImg";
 import { ADDONS, EU_SIZES, SHOP_CONFIG, SHOES, fmtVnd } from "../../data/veloxData";
+import { promotionService } from "../../services/promotionService";
 
 export default function VeloxDrawers({
   catalog = SHOES,
@@ -26,6 +27,19 @@ export default function VeloxDrawers({
   onToggleWish,
 }) {
   const [promoInput, setPromoInput] = useState(promoCodeApplied || "");
+  const [vouchers, setVouchers] = useState([]);
+
+  useEffect(() => {
+    if (activePanel !== "cartDrawer") return;
+    promotionService
+      .getAll()
+      .then((list) => {
+        if (Array.isArray(list)) {
+          setVouchers(list.filter((v) => v.active !== false));
+        }
+      })
+      .catch(() => {});
+  }, [activePanel]);
 
   const cartCount = cart.reduce((s, it) => s + it.qty, 0) + cartAddons.length;
   const rem = Math.max(0, SHOP_CONFIG.freeShipThreshold - cartTotal);
@@ -178,23 +192,27 @@ export default function VeloxDrawers({
         </div>
 
         <div className="d-foot">
-          <div className="voucher-chips">
-            <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>Áp nhanh:</span>
-            <button
-              type="button"
-              className={`v-chip${promoCodeApplied === "VELOX20" ? " active" : ""}`}
-              onClick={() => handleApply("VELOX20")}
-            >
-              VELOX20 (-20%)
-            </button>
-            <button
-              type="button"
-              className={`v-chip${promoCodeApplied === "VELOX200" ? " active" : ""}`}
-              onClick={() => handleApply("VELOX200")}
-            >
-              VELOX200 (-200K)
-            </button>
-          </div>
+          {vouchers.length > 0 && (
+            <div className="voucher-chips">
+              <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>Áp nhanh:</span>
+              {vouchers.slice(0, 3).map((v) => {
+                const lbl =
+                  v.discountType === "PERCENT"
+                    ? `-${Number(v.discountValue)}%`
+                    : `-${Math.round(Number(v.discountValue) / 1000)}K`;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    className={`v-chip${promoCodeApplied === v.code ? " active" : ""}`}
+                    onClick={() => handleApply(v.code)}
+                  >
+                    {v.code} ({lbl})
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="input-row">
             <input
               type="text"
@@ -214,9 +232,7 @@ export default function VeloxDrawers({
           </div>
           {promoCodeApplied && cartSub > 0 && (
             <div className="summary-row discount">
-              <span>
-                {promoCodeApplied === "VELOX20" ? "Giảm giá (VELOX20 -20%)" : "Giảm giá (VELOX200)"}
-              </span>
+              <span>Giảm giá ({promoCodeApplied})</span>
               <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
                 <span className="mono">-{fmtVnd(cartDisc)}</span>
                 <button

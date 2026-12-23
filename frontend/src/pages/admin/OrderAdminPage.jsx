@@ -15,6 +15,28 @@ const STATUS_LABELS = {
   CANCELLED: "Đã hủy",
 };
 
+const ALLOWED_TRANSITIONS = {
+  PENDING: ["CONFIRMED", "CANCELLED"],
+  CONFIRMED: ["PACKING", "SHIPPING", "CANCELLED"],
+  PACKING: ["SHIPPING", "CANCELLED"],
+  SHIPPING: ["DELIVERED"],
+  DELIVERED: [],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+function isLockedStatus(status) {
+  const s = String(status || "").toUpperCase();
+  return s === "CANCELLED" || s === "DELIVERED" || s === "COMPLETED";
+}
+
+function canTransition(currentStatus, targetStatus) {
+  const cur = String(currentStatus || "PENDING").toUpperCase();
+  const next = String(targetStatus || "").toUpperCase();
+  if (cur === next) return true;
+  return (ALLOWED_TRANSITIONS[cur] || []).includes(next);
+}
+
 export default function OrderAdminPage() {
   const [orders, setOrders] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -64,6 +86,16 @@ export default function OrderAdminPage() {
   }, [selectedOrder]);
 
   async function handleStatusChange(order, newStatus) {
+    if (isLockedStatus(order.status)) {
+      setError(`Đơn hàng #${order.id} đã ở trạng thái "${STATUS_LABELS[order.status] || order.status}" nên không thể thay đổi được nữa.`);
+      return;
+    }
+    if (newStatus === "CANCELLED") {
+      const ok = window.confirm(
+        `Bạn có chắc muốn HỦY đơn hàng #${order.id}?\nSau khi hủy sẽ KHÓA vĩnh viễn không thể đổi trạng thái và hệ thống sẽ hoàn lại tồn kho.`
+      );
+      if (!ok) return;
+    }
     try {
       setError("");
       setSuccess("");
@@ -180,24 +212,40 @@ export default function OrderAdminPage() {
                         </span>
                       </td>
                       <td>
-                        <select
-                          value={order.status}
-                          onChange={(e) => handleStatusChange(order, e.target.value)}
-                          style={{
-                            height: 28,
-                            padding: "0 8px",
-                            borderRadius: 6,
-                            border: "1px solid var(--ad-line-strong)",
-                            background: "var(--ad-bg)",
-                            fontSize: 12,
-                          }}
-                        >
-                          {ORDER_STATUSES.map((st) => (
-                            <option key={st} value={st}>
-                              {STATUS_LABELS[st] || st}
-                            </option>
-                          ))}
-                        </select>
+                        {isLockedStatus(order.status) ? (
+                          <span
+                            style={{
+                              fontSize: 11.5,
+                              color: "var(--ad-muted)",
+                              fontStyle: "italic",
+                            }}
+                          >
+                            Đã khóa
+                          </span>
+                        ) : (
+                          <select
+                            value={order.status}
+                            onChange={(e) => handleStatusChange(order, e.target.value)}
+                            style={{
+                              height: 28,
+                              padding: "0 8px",
+                              borderRadius: 6,
+                              border: "1px solid var(--ad-line-strong)",
+                              background: "var(--ad-bg)",
+                              fontSize: 12,
+                            }}
+                          >
+                            {ORDER_STATUSES.map((st) => {
+                              const allowed = canTransition(order.status, st);
+                              return (
+                                <option key={st} value={st} disabled={!allowed}>
+                                  {STATUS_LABELS[st] || st}
+                                  {!allowed ? " (chưa tới bước)" : ""}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        )}
                       </td>
                       <td className="num-col" style={{ whiteSpace: "nowrap" }}>
                         <div className="table-actions">
@@ -211,6 +259,12 @@ export default function OrderAdminPage() {
                           <button
                             type="button"
                             onClick={() => handleDelete(order.id)}
+                            disabled={order.status !== "PENDING" && order.status !== "CANCELLED"}
+                            title={
+                              order.status !== "PENDING" && order.status !== "CANCELLED"
+                                ? "Chỉ xóa được đơn Chờ xử lý hoặc Đã hủy"
+                                : "Xóa đơn hàng"
+                            }
                             className="btn btn-danger btn-sm"
                           >
                             Xóa

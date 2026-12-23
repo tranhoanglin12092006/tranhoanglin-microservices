@@ -234,16 +234,26 @@ export default function VeloxHeroStage({
 
             <div className="hero-specs">
               <div className="hero-spec-item">
-                <span className="hero-spec-label">Đế đệm</span>
-                <span className="hero-spec-val">Plushfoam · {shoe.weight}</span>
+                <span className="hero-spec-label">Thương hiệu</span>
+                <span className="hero-spec-val">{shoe.brandName || shoe.categoryName || "—"}</span>
               </div>
               <div className="hero-spec-item">
-                <span className="hero-spec-label">Thân giày</span>
-                <span className="hero-spec-val">AeroKnit 3D</span>
+                <span className="hero-spec-label">
+                  {shoe.weightGrams != null ? "Trọng lượng" : "Danh mục"}
+                </span>
+                <span className="hero-spec-val">
+                  {shoe.weightGrams != null ? `${shoe.weightGrams}g` : shoe.categoryName || "—"}
+                </span>
               </div>
               <div className="hero-spec-item">
-                <span className="hero-spec-label">Độ êm</span>
-                <span className="hero-spec-val mono">{shoe.stats[0]}%</span>
+                <span className="hero-spec-label">
+                  {shoe.cushionScore != null ? "Độ êm" : "Tồn kho"}
+                </span>
+                <span className="hero-spec-val mono">
+                  {shoe.cushionScore != null
+                    ? `${shoe.cushionScore}%`
+                    : `${shoe.stockQty ?? 0} sp`}
+                </span>
               </div>
             </div>
 

@@ -126,8 +126,21 @@ export default function ProfilePage() {
         const data = await orderService.getAll();
         if (!mounted) return;
         const all = Array.isArray(data) ? data : [];
+        const normalizePhone = (s) => String(s || "").replace(/\D+/g, "");
+        const userPhoneNorm = normalizePhone(user.phone);
+        const userNameNorm = String(user.fullName || "").trim().toLowerCase();
         const mine = all
-          .filter((o) => Number(o.customerId) === Number(user.id))
+          .filter((o) => {
+            if (o.customerId != null && Number(o.customerId) === Number(user.id)) return true;
+            if (userPhoneNorm && normalizePhone(o.phone) === userPhoneNorm) return true;
+            if (
+              userNameNorm &&
+              String(o.customerName || "").trim().toLowerCase() === userNameNorm
+            ) {
+              return true;
+            }
+            return false;
+          })
           .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
         setOrders(mine);
         setOrdersSource("api");
@@ -226,17 +239,9 @@ export default function ProfilePage() {
     navigate("/", { replace: true });
   };
 
-  const handleOpenOrderDetail = async (order) => {
-    setSelectedOrder(order);
-    // Nếu là đơn thật từ API thì thử lấy bản chi tiết mới nhất theo ID
-    if (ordersSource === "api" && order?.id && !String(order.id).startsWith("VLX-")) {
-      try {
-        const fresh = await orderService.getById(order.id);
-        if (fresh) setSelectedOrder(fresh);
-      } catch {
-        // giữ dữ liệu đang có
-      }
-    }
+  const handleOpenOrderDetail = (order) => {
+    if (!order?.id) return;
+    navigate(`/orders/${order.id}`, { state: { order } });
   };
 
   const copyOrderCode = (code) => {

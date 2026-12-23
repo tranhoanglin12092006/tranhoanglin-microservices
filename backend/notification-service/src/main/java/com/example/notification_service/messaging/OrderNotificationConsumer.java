@@ -4,6 +4,7 @@ import com.example.notification_service.config.RabbitMQConfig;
 import com.example.notification_service.dto.NotificationRequest;
 import com.example.notification_service.dto.NotificationResponse;
 import com.example.notification_service.dto.OrderNotificationEvent;
+import com.example.notification_service.service.GmailSmtpService;
 import com.example.notification_service.service.NotificationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,9 +18,13 @@ public class OrderNotificationConsumer {
     private static final Logger log = LoggerFactory.getLogger(OrderNotificationConsumer.class);
 
     private final NotificationService notificationService;
+    private final GmailSmtpService gmailSmtpService;
 
-    public OrderNotificationConsumer(NotificationService notificationService) {
+    public OrderNotificationConsumer(
+            NotificationService notificationService,
+            GmailSmtpService gmailSmtpService) {
         this.notificationService = notificationService;
+        this.gmailSmtpService = gmailSmtpService;
     }
 
     @RabbitListener(queues = RabbitMQConfig.ORDER_NOTIFICATION_QUEUE)
@@ -55,5 +60,8 @@ public class OrderNotificationConsumer {
 
         NotificationResponse saved = notificationService.create(request, event.eventId());
         log.info("Đã lưu thông báo #{} cho đơn hàng #{} (eventId={})", saved.id(), saved.orderId(), event.eventId());
+
+        // Gửi email xác nhận đơn hàng tự động qua Gmail SMTP (bất đồng bộ)
+        gmailSmtpService.sendOrderConfirmationAsync(event);
     }
 }

@@ -15,8 +15,15 @@ import {
 import { productService } from "../../services/productService";
 import { cartService } from "../../services/cartService";
 import { orderService } from "../../services/orderService";
+import { promotionService } from "../../services/promotionService";
+import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 import { readStoredUser } from "../../components/velox/VeloxAuthModal";
-import { loadHomeCart, saveHomeCart } from "../../utils/cartStorage";
+import {
+  loadHomeCart,
+  loadProductsCart,
+  saveHomeCart,
+  upsertSharedProductItem,
+} from "../../utils/cartStorage";
 import { VeloxIconSprite } from "../../components/velox/VeloxIcons";
 import VeloxHeader from "../../components/velox/VeloxHeader";
 import VeloxHeroStage from "../../components/velox/VeloxHeroStage";
@@ -76,6 +83,7 @@ export default function HomePage() {
   const [selectedSize, setSelectedSize] = useState(SHOP_CONFIG.defaultSize);
   const [autoplayPlaying, setAutoplayPlaying] = useState(false);
   const [promoCodeApplied, setPromoCodeApplied] = useState("");
+  const [promoDiscountAmount, setPromoDiscountAmount] = useState(0);
   const [curFilter, setCurFilter] = useState("all");
   const [compareList, setCompareList] = useState([]);
   const [activePanel, setActivePanel] = useState(null);
@@ -135,35 +143,38 @@ export default function HomePage() {
       setLoadingProducts(false);
     }
 
-    // Chỉ đồng bộ giỏ hàng backend khi người dùng đã đăng nhập
+    // Chỉ đồng bộ giỏ hàng khi người dùng đã đăng nhập
     if (!currentUser?.id) {
       setBackendCartId(null);
+      setCart([]);
       return;
+    }
+
+    // Luôn đồng bộ chính xác từ giỏ hàng dùng chung velox_cart_products_id_<userId> (kể cả khi giỏ trống sau checkout)
+    const sharedItems = loadProductsCart(currentUser);
+    if (resolvedCatalog.length > 0) {
+      const fromShared = sharedItems
+        .map((it) => {
+          const idx = resolvedCatalog.findIndex(
+            (s) => Number(s.productId) === Number(it.id)
+          );
+          return idx > -1
+            ? {
+                idx,
+                productId: it.id,
+                size: it.size || SHOP_CONFIG.defaultSize,
+                qty: Number(it.quantity) || 1,
+              }
+            : null;
+        })
+        .filter(Boolean);
+      setCart(fromShared);
     }
 
     try {
       const backendCart = await cartService.getOrCreateCart(currentUser.id);
       if (!backendCart?.id) return;
       setBackendCartId(backendCart.id);
-      if (Array.isArray(backendCart.cartItems) && backendCart.cartItems.length > 0) {
-        const hydrated = backendCart.cartItems
-          .map((ci) => {
-            const idx = resolvedCatalog.findIndex(
-              (s) => Number(s.productId) === Number(ci.productId)
-            );
-            return idx > -1
-              ? {
-                  idx,
-                  productId: ci.productId,
-                  cartItemId: ci.id,
-                  size: SHOP_CONFIG.defaultSize,
-                  qty: Number(ci.quantity) || 1,
-                }
-              : null;
-          })
-          .filter(Boolean);
-        setCart(hydrated);
-      }
     } catch {
       setBackendCartId(null);
     }
@@ -176,8 +187,27 @@ export default function HomePage() {
       setAuthUser(nextUser);
       if (nextUser) {
         const saved = loadHomeCart(nextUser);
-        setCart(saved.cart);
         setCartAddons(saved.addons);
+        const shared = loadProductsCart(nextUser);
+        if (shared.length > 0 && catalog.length > 0) {
+          setCart(
+            shared
+              .map((it) => {
+                const idx = catalog.findIndex((s) => Number(s.productId) === Number(it.id));
+                return idx > -1
+                  ? {
+                      idx,
+                      productId: it.id,
+                      size: it.size || SHOP_CONFIG.defaultSize,
+                      qty: Number(it.quantity) || 1,
+                    }
+                  : null;
+              })
+              .filter(Boolean)
+          );
+        } else {
+          setCart(saved.cart);
+        }
       } else {
         // Không xóa giỏ hàng đã lưu trong localStorage; chỉ làm trống UI khi đăng xuất
         setCart([]);
@@ -278,12 +308,10 @@ export default function HomePage() {
       return sum + (a ? a.price : 0);
     }, 0);
     const sub = shoesSub + addonsSub;
-    let disc = 0;
-    if (promoCodeApplied === "VELOX20") disc = Math.round(sub * 0.2);
-    else if (promoCodeApplied === "VELOX200") disc = Math.min(sub, 200000);
+    const disc = promoCodeApplied ? Math.min(sub, Number(promoDiscountAmount || 0)) : 0;
     const count = cart.reduce((s, it) => s + it.qty, 0) + cartAddons.length;
     return { cartSub: sub, cartDisc: disc, cartTotal: Math.max(0, sub - disc), cartCount: count };
-  }, [cart, cartAddons, catalog, promoCodeApplied]);
+  }, [cart, cartAddons, catalog, promoCodeApplied, promoDiscountAmount]);
 
   // Hiệu ứng bump cho badge giỏ hàng
   useEffect(() => {
@@ -360,6 +388,31 @@ export default function HomePage() {
         }
         return [...prev, { idx, productId, size, qty: 1 }];
       });
+      // Đồng bộ sang giỏ hàng dùng chung với /products & các trang con
+      const activeUser = readStoredUser();
+      if (activeUser && productId) {
+        const totalQtyForProduct = cart
+          .filter((it) => Number(it.productId) === Number(productId))
+          .reduce((s, it) => s + Number(it.qty || 0), 0) + 1;
+        upsertSharedProductItem(
+          activeUser,
+          {
+            id: productId,
+            name: shoe.model,
+            price: shoe.price,
+            origPrice: shoe.origPrice,
+            quantity: totalQtyForProduct,
+            colorName: shoe.colour,
+            imageMetaJson: JSON.stringify(
+              shoe.type === "direct"
+                ? { type: "direct", url: shoe.url }
+                : { type: shoe.type, w: shoe.w, h: shoe.h, bbox: shoe.bbox, url: shoe.url }
+            ),
+            size,
+          },
+          totalQtyForProduct
+        );
+      }
       showToast(`Đã thêm ${shoe.model} (EU ${size}) vào giỏ`);
 
       if (backendCartId && productId) {
@@ -410,6 +463,32 @@ export default function HomePage() {
           .filter((it) => it.qty > 0)
       );
 
+      // Đồng bộ cập nhật số lượng sang giỏ hàng dùng chung
+      const activeUser = readStoredUser();
+      const pid = target.productId || shoe?.productId;
+      if (activeUser && pid) {
+        const totalQtyAfter = cart.reduce((s, it, i) => {
+          if (Number(it.productId) !== Number(pid)) return s;
+          return s + Math.max(0, i === pos ? nextQty : Number(it.qty || 0));
+        }, 0);
+        upsertSharedProductItem(
+          activeUser,
+          {
+            id: pid,
+            name: shoe?.model || `Sản phẩm #${pid}`,
+            price: shoe?.price || 0,
+            imageMetaJson: shoe
+              ? JSON.stringify(
+                  shoe.type === "direct"
+                    ? { type: "direct", url: shoe.url }
+                    : { type: shoe.type, w: shoe.w, h: shoe.h, bbox: shoe.bbox, url: shoe.url }
+                )
+              : undefined,
+          },
+          totalQtyAfter
+        );
+      }
+
       if (backendCartId && target.cartItemId && shoe?.productId) {
         try {
           if (nextQty <= 0) {
@@ -435,6 +514,15 @@ export default function HomePage() {
     async (pos) => {
       const target = cart[pos];
       setCart((prev) => prev.filter((_, i) => i !== pos));
+      // Đồng bộ xóa sang giỏ hàng dùng chung
+      const activeUser = readStoredUser();
+      if (activeUser && target?.productId) {
+        const remainingQty = cart.reduce((s, it, i) => {
+          if (i === pos || Number(it.productId) !== Number(target.productId)) return s;
+          return s + Number(it.qty || 0);
+        }, 0);
+        upsertSharedProductItem(activeUser, { id: target.productId }, remainingQty);
+      }
       if (target?.cartItemId) {
         try {
           await cartService.removeItem(target.cartItemId);
@@ -746,7 +834,7 @@ export default function HomePage() {
         cartCount={cartCount}
         cartBump={cartBump}
         mobileNavOpen={activePanel === "mobileNav"}
-        onCopyPromo={() => copyText("VELOX20", "Đã sao chép mã VELOX20 (-20%)")}
+        onCopyPromo={() => copyText("GIAM10", "Đã sao chép mã GIAM10 (-10%)")}
         onOpenMobileNav={() => setActivePanel("mobileNav")}
         onCloseMobileNav={() => setActivePanel(null)}
         onOpenSearch={() => setActivePanel("searchModal")}
@@ -881,8 +969,8 @@ export default function HomePage() {
           setRevVotes((prev) => ({ ...prev, [vKey]: !prev[vKey] }))
         }
         onOpenReviewModal={() => setActivePanel("reviewModal")}
-        onCopyVip={() => copyText("VELOX200", "Đã sao chép mã VELOX200")}
-        onUnlockVip={() => showToast("Đã mở khóa mã VELOX200 giảm 200.000₫")}
+        onCopyVip={() => copyText("GIAM500K", "Đã sao chép mã GIAM500K")}
+        onUnlockVip={() => showToast("Đã mở khóa mã GIAM500K giảm 500.000₫ (đơn từ 5tr)")}
       />
 
       <VeloxStoresAndFaq
@@ -946,22 +1034,42 @@ export default function HomePage() {
           if (a) showToast(`Đã thêm ${a.name}`);
         }}
         onRemoveAddon={(id) => setCartAddons((prev) => prev.filter((x) => x !== id))}
-        onApplyPromo={(code) => {
-          const clean = code.trim().toUpperCase();
-          if (clean === "VELOX20" || clean === "VELOX200") {
-            setPromoCodeApplied(clean);
-            showToast(`Đã áp dụng mã ${clean}`);
-          } else {
-            showToast("Mã chưa hợp lệ — thử VELOX20 hoặc VELOX200");
+        onApplyPromo={async (code) => {
+          const clean = String(code || "").trim().toUpperCase();
+          if (!clean) {
+            setPromoCodeApplied("");
+            setPromoDiscountAmount(0);
+            return;
+          }
+          if (cartSub <= 0) {
+            showToast("Giỏ hàng hiện đang trống");
+            return;
+          }
+          try {
+            const res = await promotionService.apply({ code: clean, orderAmount: cartSub });
+            setPromoCodeApplied(res.code || clean);
+            setPromoDiscountAmount(Number(res.discountAmount || 0));
+            showToast(`Đã áp dụng mã ${res.code || clean}`);
+          } catch (err) {
+            setPromoCodeApplied("");
+            setPromoDiscountAmount(0);
+            showToast(extractErrorMessage(err, "Mã voucher không hợp lệ hoặc chưa đủ điều kiện."));
           }
         }}
-        onRemovePromo={() => setPromoCodeApplied("")}
+        onRemovePromo={() => {
+          setPromoCodeApplied("");
+          setPromoDiscountAmount(0);
+        }}
         onOpenCheckout={() => {
+          if (!requireLoginForCart("Vui lòng đăng nhập để tiến hành thanh toán.")) return;
           if (cart.length === 0) {
             showToast("Giỏ hàng hiện đang trống");
             return;
           }
-          setActivePanel("checkoutModal");
+          setActivePanel(null);
+          navigate("/checkout", {
+            state: promoCodeApplied ? { voucherCode: promoCodeApplied } : undefined,
+          });
         }}
         onMoveWishToCart={(idx) => {
           addToCart(idx, selectedSize);

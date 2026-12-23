@@ -46,12 +46,12 @@ export default function VeloxHeader({
       {/* Thanh thông báo khuyến mãi */}
       <div className="promo-bar">
         <span className="promo-msg">
-          Ưu đãi cuối năm — Nhập mã <strong>VELOX20</strong> giảm 20%, miễn phí vận chuyển từ{" "}
+          Ưu đãi cuối năm — Nhập mã <strong>GIAM10</strong> giảm 10%, miễn phí vận chuyển từ{" "}
           <span className="mono">3.000.000₫</span>
         </span>
         <button type="button" className="promo-copy" onClick={onCopyPromo}>
           <VeloxIcon name="copy" style={{ width: 12, height: 12 }} />
-          <span>VELOX20</span>
+          <span>GIAM10</span>
         </button>
         <Link to="/products" className="promo-link">
           Xem sản phẩm <VeloxIcon name="arrow-right" style={{ width: 12, height: 12 }} />

@@ -208,10 +208,10 @@ export default function VeloxTechAndReviews({
 
           <div className="voucher-banner reveal">
             <div>
-              <h3>Nhận voucher 200.000₫ cho đơn đầu tiên</h3>
+              <h3>Nhận voucher 500.000₫ cho đơn từ 5.000.000₫</h3>
               <p>
                 Đăng ký nhận bản tin từ VÉLOX STUDIO để mở khóa mã{" "}
-                <strong style={{ color: "var(--dark-ink)" }}>VELOX200</strong> và thông tin sớm về các phối màu mới.
+                <strong style={{ color: "var(--dark-ink)" }}>GIAM500K</strong> và thông tin sớm về các phối màu mới.
               </p>
             </div>
             {!vipUnlocked ? (
@@ -232,7 +232,7 @@ export default function VeloxTechAndReviews({
             ) : (
               <div className="v-reveal" style={{ display: "inline-flex" }}>
                 <span>
-                  Mã ưu đãi: <strong className="mono">VELOX200</strong>
+                  Mã ưu đãi: <strong className="mono">GIAM500K</strong>
                 </span>
                 <button type="button" className="promo-copy" onClick={onCopyVip}>
                   Sao chép

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { productService } from "../../services/productService";
 import { categoryService } from "../../services/categoryService";
 import { brandService } from "../../services/brandService";
+import { inventoryService } from "../../services/inventoryService";
 import { formatCurrency, parseImageMeta } from "../../components/ProductCard";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 import VeloxFitImg from "../../components/velox/VeloxFitImg";
@@ -389,8 +390,27 @@ export default function ProductAdminPage() {
         await productService.update(editingId, payload);
         setSuccess(`Cập nhật sản phẩm #${editingId} thành công.`);
       } else {
-        await productService.create(payload);
-        setSuccess("Thêm sản phẩm mới thành công.");
+        const created = await productService.create(payload);
+        // Tự động tạo bản ghi tồn kho tương ứng bên inventory-service (:8084)
+        let invSynced = false;
+        if (created?.id) {
+          try {
+            await inventoryService.create({
+              productId: created.id,
+              stockQuantity: Math.max(0, Number(payload.quantity || 0)),
+              reservedQuantity: 0,
+              minThreshold: 5,
+            });
+            invSynced = true;
+          } catch {
+            invSynced = false;
+          }
+        }
+        setSuccess(
+          invSynced
+            ? `Thêm sản phẩm mới (#${created.id}) & đồng bộ tồn kho thành công.`
+            : "Thêm sản phẩm mới thành công (chưa đồng bộ được Inventory Service :8084)."
+        );
       }
       closeModal();
       await loadProducts(editingId ? page : 0);

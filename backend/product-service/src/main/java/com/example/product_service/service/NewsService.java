@@ -71,9 +71,17 @@ public class NewsService {
     }
 
     public NewsResponse create(NewsRequest request) {
+        String cleanTitle = request.title().trim();
+        String slug = normalizeSlug(request.slug(), cleanTitle);
+        if (repository.existsByTitleIgnoreCase(cleanTitle)) {
+            throw new IllegalArgumentException("Tiêu đề bài viết \"" + cleanTitle + "\" đã tồn tại.");
+        }
+        if (slug != null && repository.existsBySlugIgnoreCase(slug)) {
+            throw new IllegalArgumentException("Slug bài viết \"" + slug + "\" đã được sử dụng.");
+        }
         News n = new News();
-        n.setTitle(request.title().trim());
-        n.setSlug(normalizeSlug(request.slug(), request.title()));
+        n.setTitle(cleanTitle);
+        n.setSlug(slug);
         n.setCategory(blankToNull(request.category()) != null ? request.category().trim() : "Tin tức");
         n.setSummary(blankToNull(request.summary()));
         n.setContent(request.content().trim());
@@ -86,8 +94,16 @@ public class NewsService {
 
     public NewsResponse update(Long id, NewsRequest request) {
         News existing = findOrThrow(id);
-        existing.setTitle(request.title().trim());
-        existing.setSlug(normalizeSlug(request.slug(), request.title()));
+        String cleanTitle = request.title().trim();
+        String slug = normalizeSlug(request.slug(), cleanTitle);
+        if (repository.existsByTitleIgnoreCaseAndIdNot(cleanTitle, id)) {
+            throw new IllegalArgumentException("Tiêu đề bài viết \"" + cleanTitle + "\" đã tồn tại.");
+        }
+        if (slug != null && repository.existsBySlugIgnoreCaseAndIdNot(slug, id)) {
+            throw new IllegalArgumentException("Slug bài viết \"" + slug + "\" đã được sử dụng.");
+        }
+        existing.setTitle(cleanTitle);
+        existing.setSlug(slug);
         existing.setCategory(blankToNull(request.category()) != null ? request.category().trim() : "Tin tức");
         existing.setSummary(blankToNull(request.summary()));
         existing.setContent(request.content().trim());

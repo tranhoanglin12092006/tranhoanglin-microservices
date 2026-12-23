@@ -14,7 +14,7 @@ function AppContent() {
     loadProductsCart(readStoredUser())
   );
 
-  // Đồng bộ giỏ hàng theo từng tài khoản khi đăng nhập / đăng xuất
+  // Đồng bộ giỏ hàng theo từng tài khoản khi đăng nhập / đăng xuất / thay đổi từ trang chủ
   useEffect(() => {
     const syncAuthAndCart = () => {
       const nextUser = readStoredUser();
@@ -22,18 +22,24 @@ function AppContent() {
       // Khi đăng xuất: không xóa giỏ hàng cũ trong localStorage, chỉ reset state hiển thị về []
       setSelectedProducts(nextUser ? loadProductsCart(nextUser) : []);
     };
+    const syncCartOnly = () => {
+      const u = readStoredUser();
+      setSelectedProducts(u ? loadProductsCart(u) : []);
+    };
     window.addEventListener("velox-auth-change", syncAuthAndCart);
+    window.addEventListener("velox-cart-change", syncCartOnly);
     window.addEventListener("storage", syncAuthAndCart);
     return () => {
       window.removeEventListener("velox-auth-change", syncAuthAndCart);
+      window.removeEventListener("velox-cart-change", syncCartOnly);
       window.removeEventListener("storage", syncAuthAndCart);
     };
   }, []);
 
-  // Tự động lưu giỏ hàng của tài khoản đang đăng nhập vào localStorage
+  // Tự động lưu giỏ hàng của tài khoản đang đăng nhập vào localStorage (không tự loop event)
   useEffect(() => {
     if (currentUser) {
-      saveProductsCart(currentUser, selectedProducts);
+      saveProductsCart(currentUser, selectedProducts, false);
     }
   }, [currentUser, selectedProducts]);
 

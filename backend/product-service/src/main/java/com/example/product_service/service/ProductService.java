@@ -88,6 +88,7 @@ public class ProductService {
     }
 
     public ProductResponse create(ProductRequest request) {
+        validateBusinessRules(null, request);
         Product product = new Product();
         applyRequest(product, request);
         return toResponse(productRepository.save(product));
@@ -95,8 +96,35 @@ public class ProductService {
 
     public ProductResponse update(Long id, ProductRequest request) {
         Product existing = findProductOrThrow(id);
+        validateBusinessRules(id, request);
         applyRequest(existing, request);
         return toResponse(productRepository.save(existing));
+    }
+
+    private void validateBusinessRules(Long currentId, ProductRequest request) {
+        String trimmedName = request.name() != null ? request.name().trim() : "";
+        boolean nameExists = (currentId == null)
+                ? productRepository.existsByNameIgnoreCase(trimmedName)
+                : productRepository.existsByNameIgnoreCaseAndIdNot(trimmedName, currentId);
+        if (nameExists) {
+            throw new IllegalArgumentException("Tên sản phẩm \"" + trimmedName + "\" đã tồn tại. Vui lòng nhập tên khác.");
+        }
+
+        if (request.skuCode() != null && !request.skuCode().isBlank()) {
+            String trimmedSku = request.skuCode().trim();
+            boolean skuExists = (currentId == null)
+                    ? productRepository.existsBySkuCodeIgnoreCase(trimmedSku)
+                    : productRepository.existsBySkuCodeIgnoreCaseAndIdNot(trimmedSku, currentId);
+            if (skuExists) {
+                throw new IllegalArgumentException("Mã SKU \"" + trimmedSku + "\" đã tồn tại. Vui lòng nhập mã SKU khác.");
+            }
+        }
+
+        if (request.origPrice() != null && request.price() != null
+                && request.origPrice().compareTo(BigDecimal.ZERO) > 0
+                && request.origPrice().compareTo(request.price()) < 0) {
+            throw new IllegalArgumentException("Giá gốc phải lớn hơn hoặc bằng giá bán.");
+        }
     }
 
     public void delete(Long id) {

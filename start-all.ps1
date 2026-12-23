@@ -1,4 +1,9 @@
+param(
+    [string[]]$Only = @()
+)
+
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$jvmOpts = "-Xms64m -Xmx192m -XX:TieredStopAtLevel=1 -Dspring.jmx.enabled=false"
 
 $services = @(
     @{ Name = "product-service"; Port = 8081 },
@@ -10,16 +15,55 @@ $services = @(
     @{ Name = "notification-service"; Port = 8088 }
 )
 
-Write-Host "Dang khoi dong 7 Microservices (da gop user-service, moi service chay trong cua so rieng)..." -ForegroundColor Cyan
+if ($Only.Count -gt 0) {
+    $services = $services | Where-Object { $Only -contains $_.Name }
+}
+
+function Test-PortListening([int]$port) {
+    $conn = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+    return $null -ne $conn
+}
+
+Write-Host "=====================================================" -ForegroundColor DarkGray
+Write-Host " VELOX STUDIO - Khoi dong Microservices (toi uu RAM)" -ForegroundColor Cyan
+Write-Host " JVM Flags: $jvmOpts" -ForegroundColor DarkGray
+Write-Host "=====================================================" -ForegroundColor DarkGray
 
 foreach ($svc in $services) {
+    if (Test-PortListening $svc.Port) {
+        Write-Host " [SKIP] $($svc.Name) (Port $($svc.Port)) dang chay san." -ForegroundColor DarkYellow
+        continue
+    }
+
     $svcPath = Join-Path $root "backend\$($svc.Name)"
-    Start-Process -FilePath "powershell.exe" -ArgumentList "-NoExit", "-Command", "cd '$svcPath'; .\mvnw.cmd spring-boot:run" -WindowStyle Normal
-    Write-Host " -> Da mo $($svc.Name) (Port $($svc.Port))" -ForegroundColor Green
+    $jar = Get-ChildItem -Path (Join-Path $svcPath "target") -Filter "*.jar" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notlike "*.original" } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+
+    if ($jar) {
+        $cmd = "`$host.UI.RawUI.WindowTitle = '$($svc.Name) :$($svc.Port)'; Set-Location '$svcPath'; java $jvmOpts -jar '$($jar.FullName)'"
+        $mode = "JAR"
+    } else {
+        $cmd = "`$host.UI.RawUI.WindowTitle = '$($svc.Name) :$($svc.Port)'; Set-Location '$svcPath'; .\mvnw.cmd spring-boot:run -o -DskipTests `"-Dspring-boot.run.jvmArguments=$jvmOpts`""
+        $mode = "mvnw -o"
+    }
+
+    Start-Process -FilePath "powershell.exe" -ArgumentList "-NoExit", "-Command", $cmd -WindowStyle Minimized
+    Write-Host " [OK]   $($svc.Name) (Port $($svc.Port)) - che do: $mode" -ForegroundColor Green
     Start-Sleep -Seconds 2
 }
 
 $frontendPath = Join-Path $root "frontend"
-Start-Process -FilePath "powershell.exe" -ArgumentList "-NoExit", "-Command", "cd '$frontendPath'; npm.cmd run dev" -WindowStyle Normal
-Write-Host " -> Da mo frontend ReactJS (Port 5173)" -ForegroundColor Green
-Write-Host "`nHoan tat! Doi khoang 15-30 giay de Spring Boot khoi dong xong roi truy cap http://localhost:5173" -ForegroundColor Yellow
+if (Test-PortListening 5173) {
+    Write-Host " [SKIP] frontend ReactJS (Port 5173) dang chay san." -ForegroundColor DarkYellow
+} else {
+    $feCmd = "`$host.UI.RawUI.WindowTitle = 'frontend :5173'; Set-Location '$frontendPath'; npm.cmd run dev"
+    Start-Process -FilePath "powershell.exe" -ArgumentList "-NoExit", "-Command", $feCmd -WindowStyle Minimized
+    Write-Host " [OK]   frontend ReactJS (Port 5173)" -ForegroundColor Green
+}
+
+Write-Host ""
+Write-Host "Hoan tat! Cac cua so da duoc thu nho duoi thanh taskbar." -ForegroundColor Yellow
+Write-Host "Truy cap: http://localhost:5173" -ForegroundColor Cyan
+Write-Host "De tat tat ca service: .\stop-all.ps1" -ForegroundColor DarkGray

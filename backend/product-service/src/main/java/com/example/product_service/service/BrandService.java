@@ -72,9 +72,17 @@ public class BrandService {
     }
 
     public BrandResponse create(BrandRequest request) {
+        String cleanName = request.name().trim();
+        String slug = normalizeSlug(request.slug(), cleanName);
+        if (repository.existsByNameIgnoreCase(cleanName)) {
+            throw new IllegalArgumentException("Tên thương hiệu \"" + cleanName + "\" đã tồn tại.");
+        }
+        if (slug != null && repository.existsBySlugIgnoreCase(slug)) {
+            throw new IllegalArgumentException("Slug \"" + slug + "\" đã được sử dụng.");
+        }
         Brand brand = new Brand();
-        brand.setName(request.name().trim());
-        brand.setSlug(normalizeSlug(request.slug(), request.name()));
+        brand.setName(cleanName);
+        brand.setSlug(slug);
         brand.setDescription(blankToNull(request.description()));
         brand.setLogoUrl(blankToNull(request.logoUrl()));
         brand.setCountry(blankToNull(request.country()));
@@ -86,8 +94,16 @@ public class BrandService {
 
     public BrandResponse update(Long id, BrandRequest request) {
         Brand existing = findOrThrow(id);
-        existing.setName(request.name().trim());
-        existing.setSlug(normalizeSlug(request.slug(), request.name()));
+        String cleanName = request.name().trim();
+        String slug = normalizeSlug(request.slug(), cleanName);
+        if (repository.existsByNameIgnoreCaseAndIdNot(cleanName, id)) {
+            throw new IllegalArgumentException("Tên thương hiệu \"" + cleanName + "\" đã tồn tại.");
+        }
+        if (slug != null && repository.existsBySlugIgnoreCaseAndIdNot(slug, id)) {
+            throw new IllegalArgumentException("Slug \"" + slug + "\" đã được sử dụng.");
+        }
+        existing.setName(cleanName);
+        existing.setSlug(slug);
         existing.setDescription(blankToNull(request.description()));
         existing.setLogoUrl(blankToNull(request.logoUrl()));
         existing.setCountry(blankToNull(request.country()));
@@ -99,6 +115,10 @@ public class BrandService {
 
     public void delete(Long id) {
         Brand existing = findOrThrow(id);
+        long usedProducts = productRepository.countByBrandId(id);
+        if (usedProducts > 0) {
+            throw new IllegalArgumentException("Không thể xóa thương hiệu đang có " + usedProducts + " sản phẩm.");
+        }
         repository.delete(existing);
     }
 

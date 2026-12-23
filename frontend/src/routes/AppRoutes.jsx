@@ -11,6 +11,9 @@ import ProfilePage from "../pages/client/ProfilePage";
 import NewsListPage from "../pages/client/NewsListPage";
 import NewsDetailPage from "../pages/client/NewsDetailPage";
 import ContactPage from "../pages/client/ContactPage";
+import CheckoutPage from "../pages/client/CheckoutPage";
+import OrderDetailPage from "../pages/client/OrderDetailPage";
+import VnpayReturnPage from "../pages/client/VnpayReturnPage";
 import DashboardPage from "../pages/admin/DashboardPage";
 import CategoryAdminPage from "../pages/admin/CategoryAdminPage";
 import BrandAdminPage from "../pages/admin/BrandAdminPage";
@@ -36,7 +39,17 @@ export default function AppRoutes({
 
   return (
     <Routes>
-      <Route element={<ClientLayout cartCount={totalCount} />}>
+      <Route
+        element={
+          <ClientLayout
+            cartCount={totalCount}
+            cartItems={selectedProducts}
+            onUpdateQuantity={onUpdateQuantity}
+            onRemoveItem={onRemoveItem}
+            onClearCart={onClearCart}
+          />
+        }
+      >
         <Route path="/" element={<HomePage />} />
         <Route
           path="/products"
@@ -62,6 +75,14 @@ export default function AppRoutes({
         <Route path="/news" element={<NewsListPage />} />
         <Route path="/news/:id" element={<NewsDetailPage />} />
         <Route path="/contact" element={<ContactPage />} />
+        <Route
+          path="/checkout"
+          element={
+            <CheckoutPage cartItems={selectedProducts} onClearCart={onClearCart} />
+          }
+        />
+        <Route path="/orders/:id" element={<OrderDetailPage />} />
+        <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
       </Route>
 
       <Route

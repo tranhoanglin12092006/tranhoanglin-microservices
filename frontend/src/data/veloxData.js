@@ -574,7 +574,7 @@ export const DEFAULT_REVIEWS = [
     name: "Lê Hoàng Nam",
     city: "Đà Nẵng",
     model: "Wave Shift",
-    text: "Áp mã VELOX20 giảm 20% hợp lý. Bảng size đo chuẩn từng centimet, đổi size miễn phí 30 ngày nên đặt mua trực tuyến rất yên tâm.",
+    text: "Áp mã GIAM10 giảm 10% hợp lý. Bảng size đo chuẩn từng centimet, đổi size miễn phí 30 ngày nên đặt mua trực tuyến rất yên tâm.",
   },
 ];
 
@@ -761,7 +761,9 @@ export function mapBackendProductsToCatalog(apiProducts) {
       colour: p.colorName || p.brandName || template.colour,
       purpose: p.purpose || template.purpose,
       purposeLbl: p.purposeLabel || p.categoryName || template.purposeLbl,
-      weight: `${weightNum}g`,
+      weight: weightNum ? `${weightNum}g` : "—",
+      weightGrams: p.weightGrams != null ? Number(p.weightGrams) : null,
+      cushionScore: p.cushionScore != null ? Number(p.cushionScore) : null,
       weightNum,
       desc: p.description || template.desc,
       price,

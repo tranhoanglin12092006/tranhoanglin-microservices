@@ -680,13 +680,13 @@ export default function VeloxModals({
               }}
             >
               <div>
-                <strong className="mono" style={{ fontSize: 13, fontWeight: 500 }}>VELOX20</strong>
-                <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>Giảm 20%</div>
+                <strong className="mono" style={{ fontSize: 13, fontWeight: 500 }}>GIAM10</strong>
+                <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>Giảm 10% (từ 500K)</div>
               </div>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => onCopyText("VELOX20", "Đã sao chép mã VELOX20")}
+                onClick={() => onCopyText("GIAM10", "Đã sao chép mã GIAM10")}
               >
                 Chép
               </button>
@@ -703,13 +703,13 @@ export default function VeloxModals({
               }}
             >
               <div>
-                <strong className="mono" style={{ fontSize: 13, fontWeight: 500 }}>VELOX200</strong>
-                <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>Giảm 200.000₫</div>
+                <strong className="mono" style={{ fontSize: 13, fontWeight: 500 }}>GIAM500K</strong>
+                <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>Giảm 500K (từ 5tr)</div>
               </div>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => onCopyText("VELOX200", "Đã sao chép mã VELOX200")}
+                onClick={() => onCopyText("GIAM500K", "Đã sao chép mã GIAM500K")}
               >
                 Chép
               </button>

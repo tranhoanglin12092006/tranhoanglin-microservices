@@ -124,7 +124,7 @@ export default function VeloxFlashAndCollection({
       <span>AeroKnit 3D +40% thoáng khí</span><span className="ticker-dot" />
       <span>Đổi size tận nhà 30 ngày</span><span className="ticker-dot" />
       <span>Giao nhanh 2H tại TP.HCM, Hà Nội &amp; Đà Nẵng</span><span className="ticker-dot" />
-      <span>Mã VELOX20 giảm 20%</span><span className="ticker-dot" />
+      <span>Mã GIAM10 giảm 10%</span><span className="ticker-dot" />
     </div>
   );
 

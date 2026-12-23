@@ -31,4 +31,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     long countByCategoryId(Long categoryId);
 
     long countByBrandId(Long brandId);
+
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
+
+    boolean existsBySkuCodeIgnoreCase(String skuCode);
+
+    boolean existsBySkuCodeIgnoreCaseAndIdNot(String skuCode, Long id);
 }

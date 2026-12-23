@@ -71,9 +71,17 @@ public class CategoryService {
     }
 
     public CategoryResponse create(CategoryRequest request) {
+        String cleanName = request.name().trim();
+        String slug = normalizeSlug(request.slug(), cleanName);
+        if (repository.existsByNameIgnoreCase(cleanName)) {
+            throw new IllegalArgumentException("Tên danh mục \"" + cleanName + "\" đã tồn tại.");
+        }
+        if (slug != null && repository.existsBySlugIgnoreCase(slug)) {
+            throw new IllegalArgumentException("Slug \"" + slug + "\" đã được sử dụng.");
+        }
         Category category = new Category();
-        category.setName(request.name().trim());
-        category.setSlug(normalizeSlug(request.slug(), request.name()));
+        category.setName(cleanName);
+        category.setSlug(slug);
         category.setDescription(blankToNull(request.description()));
         category.setImageUrl(blankToNull(request.imageUrl()));
         category.setParentId(request.parentId());
@@ -84,8 +92,16 @@ public class CategoryService {
 
     public CategoryResponse update(Long id, CategoryRequest request) {
         Category existing = findOrThrow(id);
-        existing.setName(request.name().trim());
-        existing.setSlug(normalizeSlug(request.slug(), request.name()));
+        String cleanName = request.name().trim();
+        String slug = normalizeSlug(request.slug(), cleanName);
+        if (repository.existsByNameIgnoreCaseAndIdNot(cleanName, id)) {
+            throw new IllegalArgumentException("Tên danh mục \"" + cleanName + "\" đã tồn tại.");
+        }
+        if (slug != null && repository.existsBySlugIgnoreCaseAndIdNot(slug, id)) {
+            throw new IllegalArgumentException("Slug \"" + slug + "\" đã được sử dụng.");
+        }
+        existing.setName(cleanName);
+        existing.setSlug(slug);
         existing.setDescription(blankToNull(request.description()));
         existing.setImageUrl(blankToNull(request.imageUrl()));
         // Ngăn danh mục tự làm cha của chính nó
@@ -97,6 +113,13 @@ public class CategoryService {
 
     public void delete(Long id) {
         Category existing = findOrThrow(id);
+        long usedProducts = productRepository.countByCategoryId(id);
+        if (usedProducts > 0) {
+            throw new IllegalArgumentException("Không thể xóa danh mục đang chứa " + usedProducts + " sản phẩm.");
+        }
+        if (repository.existsByParentId(id)) {
+            throw new IllegalArgumentException("Không thể xóa danh mục đang có danh mục con.");
+        }
         repository.delete(existing);
     }
 

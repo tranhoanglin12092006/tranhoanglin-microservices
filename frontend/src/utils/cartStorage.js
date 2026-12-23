@@ -30,14 +30,44 @@ export function loadProductsCart(user) {
   }
 }
 
-export function saveProductsCart(user, items) {
+export function notifyCartChange() {
+  try {
+    window.dispatchEvent(new Event("velox-cart-change"));
+  } catch {
+    // ignore
+  }
+}
+
+export function saveProductsCart(user, items, notify = false) {
   const key = getProductsCartKey(user);
   if (!key) return; // Chưa đăng nhập thì không ghi đè giỏ của ai
   try {
     localStorage.setItem(key, JSON.stringify(Array.isArray(items) ? items : []));
+    if (notify) notifyCartChange();
   } catch {
     // ignore storage errors
   }
+}
+
+// Đồng bộ 1 item (thêm/tăng/giảm/xóa) vào giỏ hàng dùng chung velox_cart_products_id_<userId>
+export function upsertSharedProductItem(user, product, nextQty) {
+  if (!user || !product?.id) return;
+  const current = loadProductsCart(user);
+  const pid = Number(product.id);
+  let next;
+  if (nextQty <= 0) {
+    next = current.filter((it) => Number(it.id) !== pid);
+  } else {
+    const existing = current.find((it) => Number(it.id) === pid);
+    if (existing) {
+      next = current.map((it) =>
+        Number(it.id) === pid ? { ...it, ...product, id: pid, quantity: nextQty } : it
+      );
+    } else {
+      next = [...current, { ...product, id: pid, quantity: nextQty }];
+    }
+  }
+  saveProductsCart(user, next, true);
 }
 
 export function loadHomeCart(user) {

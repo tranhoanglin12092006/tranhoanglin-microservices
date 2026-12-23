@@ -8,4 +8,8 @@ export const paymentService = {
   remove: async (id) => {
     await paymentApi.delete(`/payments/${id}`);
   },
+  createVnpayPayment: async (data) =>
+    (await paymentApi.post("/payments/vnpay/create", data)).data,
+  verifyVnpayReturn: async (queryString) =>
+    (await paymentApi.get(`/payments/vnpay/return${queryString}`)).data,
 };

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import "../styles/adminVelox.css";
 import { getCurrentUser, MOCK_USERS, switchMockRole } from "../services/authService";
+import { readStoredUser } from "../components/velox/VeloxAuthModal";
 
 function NavIcon({ name }) {
   const props = {
@@ -151,7 +152,7 @@ const PAGE_TITLES = {
 
 export default function AdminLayout() {
   const { pathname } = useLocation();
-  const [currentUser, setCurrentUser] = useState(() => getCurrentUser());
+  const [currentUser, setCurrentUser] = useState(() => readStoredUser() || getCurrentUser());
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const handleRoleSwitch = (e) => {

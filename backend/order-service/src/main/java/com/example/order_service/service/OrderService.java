@@ -157,11 +157,43 @@ public class OrderService {
         return toResponse(saved);
     }
 
+    private static final java.util.Map<String, java.util.Set<String>> ALLOWED_TRANSITIONS = java.util.Map.of(
+            "PENDING", java.util.Set.of("CONFIRMED", "CANCELLED"),
+            "CONFIRMED", java.util.Set.of("PACKING", "SHIPPING", "CANCELLED"),
+            "PACKING", java.util.Set.of("SHIPPING", "CANCELLED"),
+            "SHIPPING", java.util.Set.of("DELIVERED", "COMPLETED"),
+            "DELIVERED", java.util.Set.of(),
+            "COMPLETED", java.util.Set.of(),
+            "CANCELLED", java.util.Set.of()
+    );
+
+    private void validateStatusTransition(String oldStatus, String newStatus) {
+        String from = oldStatus == null ? "PENDING" : oldStatus.trim().toUpperCase();
+        String to = newStatus == null ? "" : newStatus.trim().toUpperCase();
+        if (from.equals(to)) return;
+
+        if ("CANCELLED".equals(from)) {
+            throw new IllegalArgumentException("Đơn hàng đã hủy không được phép thay đổi trạng thái nữa.");
+        }
+        if ("DELIVERED".equals(from) || "COMPLETED".equals(from)) {
+            throw new IllegalArgumentException("Đơn hàng đã hoàn tất không được phép thay đổi trạng thái nữa.");
+        }
+
+        java.util.Set<String> allowed = ALLOWED_TRANSITIONS.getOrDefault(from, java.util.Set.of());
+        if (!allowed.contains(to)) {
+            throw new IllegalArgumentException(
+                    "Không thể chuyển trạng thái đơn hàng từ " + from + " sang " + to + "."
+            );
+        }
+    }
+
     @Transactional
     public OrderResponse update(Long id, OrderUpdateRequest request) {
         Order existing = findOrThrow(id);
         String oldStatus = existing.getStatus();
         String newStatus = request.status().trim().toUpperCase();
+
+        validateStatusTransition(oldStatus, newStatus);
 
         if (request.customerName() != null && !request.customerName().isBlank()) {
             existing.setCustomerName(request.customerName());
@@ -198,6 +230,12 @@ public class OrderService {
 
     public void delete(Long id) {
         Order existing = findOrThrow(id);
+        String st = existing.getStatus() == null ? "" : existing.getStatus().toUpperCase();
+        if (!"PENDING".equals(st) && !"CANCELLED".equals(st)) {
+            throw new IllegalArgumentException(
+                    "Chỉ được phép xóa đơn hàng đang Chờ xử lý (PENDING) hoặc Đã hủy (CANCELLED)."
+            );
+        }
         repository.delete(existing);
     }
 

@@ -21,7 +21,7 @@ function smartReply(raw) {
     )}.`;
   }
   if (q.includes("giảm") || q.includes("mã") || q.includes("voucher") || q === "promo") {
-    return "Hiện có hai mã ưu đãi: VELOX20 (giảm 20%) và VELOX200 (giảm 200.000₫). Bạn có thể bấm áp nhanh ngay trong giỏ hàng.";
+    return "Hiện có các mã ưu đãi thật từ hệ thống: GIAM10 (giảm 10%), GIAM500K (giảm 500.000₫ đơn từ 5tr) và FREESHIP. Bạn có thể bấm áp nhanh ngay trong giỏ hàng.";
   }
   if (q.includes("size") || q.includes("cỡ")) {
     return "Form giày VÉLOX chuẩn chân Việt (EU 36–45). Bạn có thể nhập chiều dài chân dạng “chân 26cm” ngay tại đây hoặc mở mục Bảng size.";
