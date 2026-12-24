@@ -18,6 +18,7 @@ import { orderService } from "../../services/orderService";
 import { promotionService } from "../../services/promotionService";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 import { readStoredUser } from "../../components/velox/VeloxAuthModal";
+import { loadWishlist, toggleWishlistItem } from "../../utils/wishlistStorage";
 import {
   loadHomeCart,
   loadProductsCart,
@@ -543,18 +544,60 @@ export default function HomePage() {
     [addToCart, requireLoginForCart, selectedSize]
   );
 
+  // Đồng bộ trạng thái trái tim trang chủ với wishlistStorage theo từng tài khoản
+  useEffect(() => {
+    const syncWishFromStorage = () => {
+      const saved = loadWishlist(readStoredUser());
+      const idSet = new Set(saved.map((it) => Number(it.id)));
+      const idxSet = new Set();
+      catalog.forEach((shoe, idx) => {
+        const pid = Number(shoe?.productId ?? shoe?.id);
+        if (pid && idSet.has(pid)) idxSet.add(idx);
+      });
+      setWished(idxSet);
+    };
+    syncWishFromStorage();
+    window.addEventListener("velox-wish-change", syncWishFromStorage);
+    window.addEventListener("velox-auth-change", syncWishFromStorage);
+    return () => {
+      window.removeEventListener("velox-wish-change", syncWishFromStorage);
+      window.removeEventListener("velox-auth-change", syncWishFromStorage);
+    };
+  }, [catalog]);
+
   const toggleWish = useCallback(
     (idx) => {
       const shoe = catalog[idx];
       if (!shoe) return;
+      const pid = shoe.productId ?? shoe.id;
+      const metaFallback =
+        shoe.rawProduct?.imageMetaJson ||
+        (shoe.url
+          ? JSON.stringify({
+              type: shoe.type || "sheet",
+              url: shoe.url,
+              w: shoe.w,
+              h: shoe.h,
+              bbox: shoe.bbox,
+            })
+          : null);
+      const nowWished = toggleWishlistItem(readStoredUser(), {
+        id: pid,
+        name: shoe.model || shoe.name,
+        price: shoe.price,
+        origPrice: shoe.origPrice,
+        imageMetaJson: metaFallback,
+        colorName: shoe.colour || shoe.colorName,
+        brandName: shoe.brandName,
+      });
       setWished((prev) => {
         const next = new Set(prev);
-        if (next.has(idx)) {
-          next.delete(idx);
-          showToast(`Đã bỏ lưu ${shoe.model}`);
-        } else {
+        if (nowWished) {
           next.add(idx);
-          showToast(`Đã lưu ${shoe.model} vào yêu thích`);
+          showToast(`Đã lưu ${shoe.model || shoe.name} vào yêu thích`);
+        } else {
+          next.delete(idx);
+          showToast(`Đã bỏ lưu ${shoe.model || shoe.name}`);
         }
         return next;
       });

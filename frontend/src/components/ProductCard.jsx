@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import VeloxFitImg from "./velox/VeloxFitImg";
 import VeloxIcon from "./velox/VeloxIcons";
+import { readStoredUser } from "./velox/VeloxAuthModal";
+import { loadWishlist, toggleWishlistItem } from "../utils/wishlistStorage";
 
 export function formatCurrency(amount) {
   return new Intl.NumberFormat("vi-VN").format(Number(amount || 0)) + "₫";
@@ -52,6 +54,31 @@ export function parseImageMeta(product) {
 
 export default function ProductCard({ product, onAddToCart }) {
   const [added, setAdded] = useState(false);
+  const [wished, setWished] = useState(() =>
+    loadWishlist(readStoredUser()).some((it) => Number(it.id) === Number(product?.id))
+  );
+
+  useEffect(() => {
+    const syncWish = () => {
+      setWished(
+        loadWishlist(readStoredUser()).some((it) => Number(it.id) === Number(product?.id))
+      );
+    };
+    syncWish();
+    window.addEventListener("velox-wish-change", syncWish);
+    window.addEventListener("velox-auth-change", syncWish);
+    return () => {
+      window.removeEventListener("velox-wish-change", syncWish);
+      window.removeEventListener("velox-auth-change", syncWish);
+    };
+  }, [product?.id]);
+
+  const handleToggleWish = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const nowWished = toggleWishlistItem(readStoredUser(), product);
+    setWished(nowWished);
+  };
   const imgShoe = parseImageMeta(product);
   const palette = parseProductPalette(product);
   const hasSale = Number(product.salePercent || 0) > 0;
@@ -82,7 +109,7 @@ export default function ProductCard({ product, onAddToCart }) {
       <Link
         to={`/products/${product.id}`}
         className="p-thumb"
-        style={{ display: "grid", placeItems: "center" }}
+        style={{ display: "grid", placeItems: "center", position: "relative" }}
       >
         {hasSale ? (
           <span className="p-tag sale">-{product.salePercent}%</span>
@@ -91,6 +118,42 @@ export default function ProductCard({ product, onAddToCart }) {
         ) : product.purposeLabel ? (
           <span className="p-tag">{product.purposeLabel}</span>
         ) : null}
+
+        <button
+          type="button"
+          onClick={handleToggleWish}
+          aria-label={wished ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
+          title={wished ? "Bỏ lưu yêu thích" : "Lưu vào yêu thích"}
+          style={{
+            position: "absolute",
+            top: 10,
+            right: 10,
+            zIndex: 3,
+            width: 34,
+            height: 34,
+            borderRadius: 10,
+            border: wished ? "1px solid #dc2626" : "1px solid rgba(0,0,0,0.08)",
+            background: wished ? "#dc2626" : "rgba(255,255,255,0.92)",
+            color: wished ? "#ffffff" : "#111111",
+            display: "grid",
+            placeItems: "center",
+            cursor: "pointer",
+            boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
+          }}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill={wished ? "currentColor" : "none"}
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+          </svg>
+        </button>
 
         {imgShoe ? (
           <div className="p-thumb-in">

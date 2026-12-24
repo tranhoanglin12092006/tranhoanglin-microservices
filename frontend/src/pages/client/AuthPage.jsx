@@ -256,7 +256,17 @@ export default function AuthPage({ mode = "login" }) {
               )}
 
               <div className="auth-field">
-                <label htmlFor="pagePassword">Mật khẩu</label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <label htmlFor="pagePassword">Mật khẩu</label>
+                  {!isRegister && (
+                    <Link
+                      to="/forgot-password"
+                      style={{ fontSize: 12, color: "var(--ink-muted, #6b7280)", textDecoration: "underline" }}
+                    >
+                      Quên mật khẩu?
+                    </Link>
+                  )}
+                </div>
                 <div className="auth-pw-wrap">
                   <input
                     id="pagePassword"

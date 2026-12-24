@@ -212,6 +212,14 @@ public class OrderService {
             }
         }
 
+        boolean wasCompleted = "DELIVERED".equals(oldStatus) || "COMPLETED".equals(oldStatus);
+        boolean isCompleted = "DELIVERED".equals(newStatus) || "COMPLETED".equals(newStatus);
+        if (isCompleted && !wasCompleted) {
+            for (OrderItem item : existing.getOrderItems()) {
+                inventoryClient.commit(item.getProductId(), item.getQuantity(), "Chốt xuất kho giao hàng thành công đơn #" + id);
+            }
+        }
+
         Order saved = repository.save(existing);
 
         if (!newStatus.equals(oldStatus)) {
@@ -258,6 +266,7 @@ public class OrderService {
 
         return new OrderResponse(
                 order.getId(),
+                order.getCustomerId(),
                 order.getTotalAmount(),
                 order.getStatus(),
                 order.getCreatedAt(),

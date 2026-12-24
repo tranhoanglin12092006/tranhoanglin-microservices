@@ -56,6 +56,12 @@ public class NotificationController {
             return ResponseEntity.badRequest().body(java.util.Map.of("message", "Vui lòng truyền trường 'to' (email người nhận)."));
         }
         try {
+            String orderIdStr = body.getOrDefault("orderId", "").trim();
+            if (!orderIdStr.isBlank()) {
+                Long orderId = Long.parseLong(orderIdStr);
+                gmailSmtpService.sendOrderEmailNow(to, orderId);
+                return ResponseEntity.ok(java.util.Map.of("message", "Đã gửi email đơn hàng #" + orderId + " (kèm tên & ảnh sản phẩm) tới " + to));
+            }
             String subject = body.getOrDefault("subject", "[VELOX STUDIO] Kiểm tra gửi email thành công");
             String html = "<div style=\"font-family:sans-serif;padding:24px;\"><h2>VELOX STUDIO</h2><p>Hệ thống gửi email qua Gmail SMTP + RabbitMQ đã hoạt động thành công!</p></div>";
             gmailSmtpService.sendHtmlEmail(to, subject, html);
@@ -63,6 +69,47 @@ public class NotificationController {
         } catch (Exception ex) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(java.util.Map.of("message", "Gửi email thất bại: " + ex.getMessage()));
+        }
+    }
+
+    @PostMapping("/contact-reply")
+    public ResponseEntity<java.util.Map<String, String>> sendContactReply(@RequestBody java.util.Map<String, String> body) {
+        String to = body.getOrDefault("to", "").trim();
+        String replyMessage = body.getOrDefault("replyMessage", "").trim();
+        if (to.isBlank()) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Thiếu địa chỉ email người nhận."));
+        }
+        if (replyMessage.isBlank()) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Vui lòng nhập nội dung phản hồi."));
+        }
+        try {
+            gmailSmtpService.sendContactReplyEmail(
+                    to,
+                    body.getOrDefault("fullName", ""),
+                    body.getOrDefault("subject", ""),
+                    body.getOrDefault("originalMessage", ""),
+                    replyMessage
+            );
+            return ResponseEntity.ok(java.util.Map.of("message", "Đã gửi email phản hồi thành công tới " + to));
+        } catch (Exception ex) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(java.util.Map.of("message", "Gửi email phản hồi thất bại: " + ex.getMessage()));
+        }
+    }
+
+    @PostMapping("/otp-email")
+    public ResponseEntity<java.util.Map<String, String>> sendOtpEmail(@RequestBody java.util.Map<String, String> body) {
+        String to = body.getOrDefault("to", "").trim();
+        String otp = body.getOrDefault("otp", "").trim();
+        if (to.isBlank() || otp.isBlank()) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Thiếu email người nhận hoặc mã OTP."));
+        }
+        try {
+            gmailSmtpService.sendOtpEmail(to, otp);
+            return ResponseEntity.ok(java.util.Map.of("message", "Đã gửi mã OTP tới " + to));
+        } catch (Exception ex) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(java.util.Map.of("message", "Không thể gửi email OTP: " + ex.getMessage()));
         }
     }
 }

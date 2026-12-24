@@ -11,6 +11,7 @@ public record AuthResponse(
         String role,
         String tier,
         List<String> permissions,
-        String message
+        String message,
+        String token
 ) {
 }

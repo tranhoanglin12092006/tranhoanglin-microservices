@@ -69,11 +69,22 @@ public class InventoryTransactionService {
                 int newReserved = Math.max(0, inventory.getReservedQuantity() - qty);
                 inventory.setReservedQuantity(newReserved);
             }
-            default -> throw new IllegalArgumentException("Loại giao dịch không hợp lệ (chỉ nhận IMPORT, EXPORT, RESERVE, RELEASE)");
+            case "COMMIT" -> {
+                // Chốt xuất kho khi giao hàng thành công: trừ cả tồn thực và số lượng đang giữ chỗ
+                int newStock = Math.max(0, inventory.getStockQuantity() - qty);
+                int newReserved = Math.max(0, inventory.getReservedQuantity() - qty);
+                inventory.setStockQuantity(newStock);
+                inventory.setReservedQuantity(newReserved);
+            }
+            default -> throw new IllegalArgumentException("Loại giao dịch không hợp lệ (chỉ nhận IMPORT, EXPORT, RESERVE, RELEASE, COMMIT)");
         }
 
         inventory.setUpdatedAt(LocalDateTime.now());
         inventoryRepository.save(inventory);
+
+        // Đồng bộ lại số lượng khả dụng về cột products.quantity bên product-service (:8081)
+        int syncedAvailable = Math.max(0, inventory.getStockQuantity() - inventory.getReservedQuantity());
+        syncProductQuantityAsync(request.productId(), syncedAvailable);
 
         InventoryTransaction tx = new InventoryTransaction();
         tx.setProductId(request.productId());
@@ -82,5 +93,23 @@ public class InventoryTransactionService {
         tx.setNote(request.note());
         tx.setCreatedAt(LocalDateTime.now());
         return toResponse(transactionRepository.save(tx));
+    }
+
+    private void syncProductQuantityAsync(Long productId, int quantity) {
+        Thread t = new Thread(() -> {
+            try {
+                java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+                java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder()
+                        .uri(java.net.URI.create("http://localhost:8081/api/products/" + productId + "/quantity?value=" + quantity))
+                        .method("PATCH", java.net.http.HttpRequest.BodyPublishers.noBody())
+                        .timeout(java.time.Duration.ofSeconds(4))
+                        .build();
+                client.send(req, java.net.http.HttpResponse.BodyHandlers.discarding());
+            } catch (Exception ignored) {
+                // Giữ giao dịch kho thành công ngay cả khi product-service đang tạm khởi động lại
+            }
+        });
+        t.setDaemon(true);
+        t.start();
     }
 }

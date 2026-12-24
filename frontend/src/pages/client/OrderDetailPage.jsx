@@ -47,6 +47,8 @@ export default function OrderDetailPage() {
   const [loading, setLoading] = useState(!location.state?.order);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [actionMsg, setActionMsg] = useState({ type: "", text: "" });
 
   // Chỉ cuộn lên đầu 1 lần duy nhất khi mở đơn hàng mới
   useEffect(() => {
@@ -137,6 +139,38 @@ export default function OrderDetailPage() {
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const canCancel = String(order.status || "").toUpperCase() === "PENDING";
+
+  async function handleCancelOrder() {
+    if (!canCancel || cancelling) return;
+    const ok = window.confirm(
+      `Bạn có chắc muốn hủy đơn hàng ${orderCode}?\nSau khi hủy sẽ không thể khôi phục và số lượng tồn kho sẽ được hoàn lại.`
+    );
+    if (!ok) return;
+    try {
+      setCancelling(true);
+      setActionMsg({ type: "", text: "" });
+      const updated = await orderService.update(order.id, {
+        customerName: order.customerName,
+        shippingAddress: order.shippingAddress,
+        phone: order.phone,
+        status: "CANCELLED",
+      });
+      setOrder(updated);
+      setActionMsg({
+        type: "success",
+        text: `Đã hủy đơn hàng ${orderCode} thành công. Tồn kho đã được hoàn lại.`,
+      });
+    } catch (err) {
+      setActionMsg({
+        type: "error",
+        text: err.response?.data?.message || "Không thể hủy đơn hàng lúc này.",
+      });
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   return (
     <div className="od-page">
       <div className="pd-topbar od-no-print">
@@ -173,6 +207,17 @@ export default function OrderDetailPage() {
         </div>
 
         <div className="od-hero-actions od-no-print">
+          {canCancel && (
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              style={{ borderColor: "#fca5a5", color: "#b91c1c" }}
+              onClick={handleCancelOrder}
+              disabled={cancelling}
+            >
+              {cancelling ? "Đang hủy..." : "Hủy đơn hàng"}
+            </button>
+          )}
           <button type="button" className="btn btn-outline btn-sm" onClick={() => window.print()}>
             In hóa đơn
           </button>
@@ -181,6 +226,19 @@ export default function OrderDetailPage() {
           </Link>
         </div>
       </section>
+
+      {actionMsg.text && (
+        <div
+          className={`auth-alert ${actionMsg.type === "error" ? "auth-alert-error" : "auth-alert-success"}`}
+          style={
+            actionMsg.type === "success"
+              ? { background: "#f0fdf4", borderColor: "#bbf7d0", color: "#166534" }
+              : undefined
+          }
+        >
+          {actionMsg.text}
+        </div>
+      )}
 
       {/* Thanh tiến trình 4 bước */}
       {statusInfo.step > 0 ? (

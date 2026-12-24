@@ -36,6 +36,7 @@ export default function ProductAdminPage() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
+  const [stockMap, setStockMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -64,15 +65,25 @@ export default function ProductAdminPage() {
     try {
       setLoading(true);
       setError("");
-      const data = await productService.search({
-        keyword: keyword.trim() || undefined,
-        categoryId: filterCategoryId || undefined,
-        brandId: filterBrandId || undefined,
-        page: targetPage,
-        size: 10,
-        sortBy: "id",
-        sortDir: "desc",
-      });
+      const [data, invData] = await Promise.all([
+        productService.search({
+          keyword: keyword.trim() || undefined,
+          categoryId: filterCategoryId || undefined,
+          brandId: filterBrandId || undefined,
+          page: targetPage,
+          size: 10,
+          sortBy: "id",
+          sortDir: "desc",
+        }),
+        inventoryService.getAll().catch(() => null),
+      ]);
+      if (Array.isArray(invData)) {
+        const nextMap = {};
+        invData.forEach((inv) => {
+          if (inv?.productId != null) nextMap[inv.productId] = inv;
+        });
+        setStockMap(nextMap);
+      }
       setProducts(Array.isArray(data?.content) ? data.content : []);
       setTotalPages(data?.totalPages ?? 0);
       setTotalElements(data?.totalElements ?? 0);
@@ -539,7 +550,15 @@ export default function ProductAdminPage() {
                 <tbody>
                   {products.map((p) => {
                     const imgShoe = parseImageMeta(p);
-                    const qty = Number(p.quantity ?? 0);
+                    const inv = stockMap[p.id];
+                    const qty = inv
+                      ? Number(
+                          inv.availableQuantity ??
+                            Math.max(0, Number(inv.stockQuantity || 0) - Number(inv.reservedQuantity || 0))
+                        )
+                      : Number(p.quantity ?? 0);
+                    const reservedQty = inv ? Number(inv.reservedQuantity || 0) : 0;
+                    const stockQty = inv ? Number(inv.stockQuantity || 0) : qty;
                     const qtyCls = qty <= 0 ? "out" : qty <= 5 ? "low" : "";
                     const hasSale = Number(p.salePercent || 0) > 0;
                     return (
@@ -611,6 +630,11 @@ export default function ProductAdminPage() {
                           <span className={`ad-qty-pill ${qtyCls}`}>
                             {qty <= 0 ? "Hết hàng" : `Còn ${qty}`}
                           </span>
+                          {reservedQty > 0 && (
+                            <div style={{ fontSize: 10.5, color: "var(--ad-muted)", marginTop: 3, whiteSpace: "nowrap" }}>
+                              Kho: {stockQty} · Giữ: {reservedQty}
+                            </div>
+                          )}
                         </td>
                         <td className="num-col" style={{ whiteSpace: "nowrap" }}>
                           <div className="table-actions">

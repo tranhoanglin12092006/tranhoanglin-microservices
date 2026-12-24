@@ -40,4 +40,15 @@ export const productService = {
   removeImage: async (id) => {
     await productApi.delete(`/product-images/${id}`);
   },
+  getReviews: async (productId) => {
+    const response = await productApi.get(`/products/${productId}/reviews`);
+    return response.data;
+  },
+  createReview: async (productId, data) => {
+    const response = await productApi.post(`/products/${productId}/reviews`, data);
+    return response.data;
+  },
+  deleteReview: async (productId, reviewId) => {
+    await productApi.delete(`/products/${productId}/reviews/${reviewId}`);
+  },
 };

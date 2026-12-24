@@ -168,4 +168,11 @@ public class ProductService {
         if (request.paletteJson() != null) product.setPaletteJson(request.paletteJson());
         if (request.imageMetaJson() != null) product.setImageMetaJson(request.imageMetaJson());
     }
+
+    public void updateQuantity(Long id, Integer quantity) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm: " + id));
+        product.setQuantity(Math.max(0, quantity));
+        productRepository.save(product);
+    }
 }

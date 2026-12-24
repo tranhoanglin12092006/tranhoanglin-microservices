@@ -38,3 +38,30 @@ export const notificationApi = axios.create({
   baseURL: import.meta.env.VITE_NOTIFICATION_API_URL,
   timeout: 10000,
 });
+
+// Tự động gắn JWT Bearer Token từ localStorage (velox_user.token) vào mọi request API
+function attachJwtInterceptor(instance) {
+  instance.interceptors.request.use((config) => {
+    try {
+      const raw = localStorage.getItem("velox_user");
+      const user = raw ? JSON.parse(raw) : null;
+      if (user?.token) {
+        config.headers = config.headers || {};
+        config.headers.Authorization = `Bearer ${user.token}`;
+      }
+    } catch {
+      // ignore invalid JSON
+    }
+    return config;
+  });
+}
+
+[
+  productApi,
+  orderApi,
+  userApi,
+  inventoryApi,
+  paymentApi,
+  promotionApi,
+  notificationApi,
+].forEach(attachJwtInterceptor);

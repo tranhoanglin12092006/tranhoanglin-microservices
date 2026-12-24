@@ -5,24 +5,40 @@ import com.example.user_service.entity.Role;
 import com.example.user_service.entity.User;
 import com.example.user_service.exception.ResourceNotFoundException;
 import com.example.user_service.repository.UserRepository;
+import com.example.user_service.security.JwtUtil;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class UserService {
 
     private final UserRepository repository;
+    private final JwtUtil jwtUtil;
+    private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private final SecureRandom secureRandom = new SecureRandom();
+    private final Map<String, OtpEntry> otpStore = new ConcurrentHashMap<>();
 
-    public UserService(UserRepository repository) {
+    private record OtpEntry(String code, LocalDateTime expiresAt) {}
+
+    public UserService(UserRepository repository, JwtUtil jwtUtil) {
         this.repository = repository;
+        this.jwtUtil = jwtUtil;
     }
 
     public List<UserResponse> getAll(String roleFilter) {
@@ -126,6 +142,63 @@ public class UserService {
         repository.save(existing);
     }
 
+    public void sendPasswordResetOtp(String rawEmail) {
+        String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase();
+        if (email.isBlank()) {
+            throw new IllegalArgumentException("Vui lòng nhập email tài khoản.");
+        }
+        repository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản với email: " + email));
+
+        String otp = String.format("%06d", secureRandom.nextInt(1_000_000));
+        otpStore.put(email, new OtpEntry(otp, LocalDateTime.now().plusMinutes(10)));
+
+        try {
+            String json = String.format(
+                    "{\"to\":\"%s\",\"otp\":\"%s\"}",
+                    email.replace("\"", ""),
+                    otp
+            );
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create("http://localhost:8088/api/notifications/otp-email"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(15))
+                    .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                    .build();
+            HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (res.statusCode() >= 400) {
+                throw new IllegalStateException("Notification Service trả lỗi HTTP " + res.statusCode());
+            }
+        } catch (Exception ex) {
+            otpStore.remove(email);
+            throw new IllegalStateException("Không thể gửi email OTP lúc này. Vui lòng kiểm tra Notification Service (:8088).");
+        }
+    }
+
+    public void resetPasswordWithOtp(String rawEmail, String rawOtp, String newPassword) {
+        String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase();
+        String otp = rawOtp == null ? "" : rawOtp.trim();
+        if (email.isBlank() || otp.isBlank()) {
+            throw new IllegalArgumentException("Vui lòng nhập đầy đủ email và mã OTP.");
+        }
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new IllegalArgumentException("Mật khẩu mới phải có ít nhất 6 ký tự.");
+        }
+        OtpEntry entry = otpStore.get(email);
+        if (entry == null || LocalDateTime.now().isAfter(entry.expiresAt())) {
+            otpStore.remove(email);
+            throw new IllegalArgumentException("Mã OTP đã hết hạn hoặc chưa được yêu cầu. Vui lòng gửi lại.");
+        }
+        if (!entry.code().equals(otp)) {
+            throw new IllegalArgumentException("Mã OTP không chính xác.");
+        }
+        User user = repository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản với email: " + email));
+        user.setPassword(hashPassword(newPassword));
+        repository.save(user);
+        otpStore.remove(email);
+    }
+
     public void delete(Long id) {
         repository.delete(findOrThrow(id));
     }
@@ -143,6 +216,7 @@ public class UserService {
                 true
         );
         UserResponse created = create(userReq, Role.CUSTOMER);
+        String token = jwtUtil.generateToken(created.id(), created.email(), created.role());
         return new AuthResponse(
                 created.id(),
                 created.fullName(),
@@ -152,7 +226,8 @@ public class UserService {
                 created.role(),
                 created.tier(),
                 created.permissions(),
-                "Đăng ký tài khoản khách hàng thành công"
+                "Đăng ký tài khoản khách hàng thành công",
+                token
         );
     }
 
@@ -169,6 +244,7 @@ public class UserService {
             throw new IllegalArgumentException("Email hoặc mật khẩu không đúng");
         }
 
+        String token = jwtUtil.generateToken(user.getId(), user.getEmail(), user.getRole().name());
         return new AuthResponse(
                 user.getId(),
                 user.getFullName(),
@@ -178,7 +254,8 @@ public class UserService {
                 user.getRole().name(),
                 user.getTier(),
                 user.getRole().getPermissions(),
-                "Đăng nhập thành công với vai trò " + user.getRole().name()
+                "Đăng nhập thành công với vai trò " + user.getRole().name(),
+                token
         );
     }
 

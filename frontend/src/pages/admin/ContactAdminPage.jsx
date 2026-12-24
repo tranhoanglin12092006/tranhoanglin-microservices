@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { contactService } from "../../services/contactService";
+import { notificationService } from "../../services/notificationService";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 import PaginationBar from "../../components/PaginationBar";
 
@@ -26,6 +27,8 @@ export default function ContactAdminPage() {
   const [selected, setSelected] = useState(null);
   const [editStatus, setEditStatus] = useState("NEW");
   const [editNote, setEditNote] = useState("");
+  const [replyMessage, setReplyMessage] = useState("");
+  const [sendingReply, setSendingReply] = useState(false);
   const [page, setPage] = useState(0);
   const pageSize = 10;
 
@@ -74,7 +77,62 @@ export default function ContactAdminPage() {
     setSelected(c);
     setEditStatus(c.status || "NEW");
     setEditNote(c.adminNote || "");
+    setReplyMessage("");
   };
+
+  async function handleSendReplyEmail() {
+    if (!selected) return;
+    if (!selected.email) {
+      setError("Liên hệ này không có địa chỉ email để phản hồi.");
+      return;
+    }
+    if (!replyMessage.trim()) {
+      setError("Vui lòng nhập nội dung phản hồi cho khách hàng.");
+      return;
+    }
+    try {
+      setSendingReply(true);
+      setError("");
+      setSuccess("");
+      await notificationService.sendContactReply({
+        to: selected.email,
+        fullName: selected.fullName || "",
+        subject: selected.subject || "",
+        originalMessage: selected.message || "",
+        replyMessage: replyMessage.trim(),
+      });
+      // Ghi nhận nhật ký hoạt động gửi email phản hồi vào notification-service (:8088)
+      await notificationService
+        .create({
+          customerId: 1,
+          orderId: 0,
+          type: "CONTACT_REPLY",
+          channel: "EMAIL",
+          title: `Đã gửi email phản hồi tới ${selected.fullName || selected.email}`,
+          message: `Chủ đề "${selected.subject || "Liên hệ"}" · ${replyMessage.trim()}`,
+        })
+        .catch(() => {});
+      const stamp = new Date().toLocaleString("vi-VN");
+      const nextNote = [
+        editNote.trim(),
+        `[Đã gửi email lúc ${stamp}]: ${replyMessage.trim()}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+      await contactService.updateStatus(selected.id, {
+        status: "RESOLVED",
+        adminNote: nextNote,
+      });
+      setSuccess(`Đã gửi email phản hồi tới ${selected.email} và chuyển trạng thái thành Đã phản hồi.`);
+      setSelected(null);
+      setReplyMessage("");
+      await loadContacts();
+    } catch (err) {
+      setError(extractErrorMessage(err, "Không thể gửi email phản hồi. Vui lòng kiểm tra Notification Service (:8088)."));
+    } finally {
+      setSendingReply(false);
+    }
+  }
 
   async function handleSaveStatus(e) {
     e.preventDefault();
@@ -254,12 +312,21 @@ export default function ContactAdminPage() {
                 </select>
               </div>
               <div className="form-group">
+                <label>Phản hồi khách hàng qua Email ({selected.email})</label>
+                <textarea
+                  rows="4"
+                  value={replyMessage}
+                  onChange={(e) => setReplyMessage(e.target.value)}
+                  placeholder="Nhập nội dung trả lời sẽ được gửi trực tiếp tới email của khách hàng..."
+                />
+              </div>
+              <div className="form-group">
                 <label>Ghi chú nội bộ (admin)</label>
                 <textarea
-                  rows="3"
+                  rows="2"
                   value={editNote}
                   onChange={(e) => setEditNote(e.target.value)}
-                  placeholder="Nhập ghi chú xử lý / nội dung đã phản hồi khách..."
+                  placeholder="Ghi chú nội bộ (không gửi cho khách)..."
                 />
               </div>
             </form>
@@ -267,8 +334,16 @@ export default function ContactAdminPage() {
               <button type="button" className="btn btn-outline" onClick={() => setSelected(null)}>
                 Đóng
               </button>
-              <button type="submit" form="contactDetailForm" className="btn btn-primary" disabled={saving}>
+              <button type="submit" form="contactDetailForm" className="btn btn-outline" disabled={saving || sendingReply}>
                 {saving ? "Đang lưu..." : "Lưu trạng thái"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={sendingReply || saving}
+                onClick={handleSendReplyEmail}
+              >
+                {sendingReply ? "Đang gửi email..." : "Gửi phản hồi email"}
               </button>
             </div>
           </div>

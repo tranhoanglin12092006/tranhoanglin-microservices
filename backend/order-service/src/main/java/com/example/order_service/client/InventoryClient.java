@@ -32,4 +32,12 @@ public class InventoryClient {
                 .retrieve()
                 .toBodilessEntity();
     }
+
+    public void commit(Long productId, Integer quantity, String note) {
+        restClient.post()
+                .uri("/api/inventory-transactions")
+                .body(new InventoryTransactionRequest(productId, "COMMIT", quantity, note))
+                .retrieve()
+                .toBodilessEntity();
+    }
 }

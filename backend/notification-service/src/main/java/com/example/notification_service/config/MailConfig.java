@@ -18,4 +18,5 @@ public class MailConfig {
     private String fromName = "VELOX STUDIO";
     private String userServiceUrl = "http://localhost:8083";
     private String orderServiceUrl = "http://localhost:8082";
+    private String productServiceUrl = "http://localhost:8081";
 }

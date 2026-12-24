@@ -7,12 +7,15 @@ import ProductListPage from "../pages/client/ProductListPage";
 import ProductDetailPage from "../pages/client/ProductDetailPage";
 import OrderSuccessPage from "../pages/client/OrderSuccessPage";
 import AuthPage from "../pages/client/AuthPage";
+import ForgotPasswordPage from "../pages/client/ForgotPasswordPage";
 import ProfilePage from "../pages/client/ProfilePage";
 import NewsListPage from "../pages/client/NewsListPage";
 import NewsDetailPage from "../pages/client/NewsDetailPage";
 import ContactPage from "../pages/client/ContactPage";
 import CheckoutPage from "../pages/client/CheckoutPage";
 import OrderDetailPage from "../pages/client/OrderDetailPage";
+import OrderTrackingPage from "../pages/client/OrderTrackingPage";
+import WishlistPage from "../pages/client/WishlistPage";
 import VnpayReturnPage from "../pages/client/VnpayReturnPage";
 import DashboardPage from "../pages/admin/DashboardPage";
 import CategoryAdminPage from "../pages/admin/CategoryAdminPage";
@@ -71,6 +74,7 @@ export default function AppRoutes({
         <Route path="/order-success" element={<OrderSuccessPage />} />
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/register" element={<AuthPage mode="register" />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/news" element={<NewsListPage />} />
         <Route path="/news/:id" element={<NewsDetailPage />} />
@@ -82,6 +86,8 @@ export default function AppRoutes({
           }
         />
         <Route path="/orders/:id" element={<OrderDetailPage />} />
+        <Route path="/track-order" element={<OrderTrackingPage />} />
+        <Route path="/wishlist" element={<WishlistPage onAddToCart={onAddToCart} />} />
         <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
       </Route>
 

@@ -8,6 +8,9 @@ import ProductCard, {
 } from "../../components/ProductCard";
 import VeloxFitImg from "../../components/velox/VeloxFitImg";
 import VeloxIcon from "../../components/velox/VeloxIcons";
+import ProductReviewsSection from "../../components/ProductReviewsSection";
+import { readStoredUser } from "../../components/velox/VeloxAuthModal";
+import { loadWishlist, toggleWishlistItem } from "../../utils/wishlistStorage";
 
 export default function ProductDetailPage({ onAddToCart }) {
   const { id } = useParams();
@@ -19,6 +22,21 @@ export default function ProductDetailPage({ onAddToCart }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [addedMsg, setAddedMsg] = useState("");
+  const [wished, setWished] = useState(false);
+
+  useEffect(() => {
+    const syncWish = () => {
+      const list = loadWishlist(readStoredUser());
+      setWished(list.some((it) => Number(it.id) === Number(id)));
+    };
+    syncWish();
+    window.addEventListener("velox-wish-change", syncWish);
+    window.addEventListener("velox-auth-change", syncWish);
+    return () => {
+      window.removeEventListener("velox-wish-change", syncWish);
+      window.removeEventListener("velox-auth-change", syncWish);
+    };
+  }, [id]);
 
   useEffect(() => {
     let mounted = true;
@@ -364,9 +382,31 @@ export default function ProductDetailPage({ onAddToCart }) {
               <VeloxIcon name="bag" />
               <span>{isOut ? "Tạm hết hàng" : "Thêm vào giỏ hàng"}</span>
             </button>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{
+                height: 46,
+                padding: "0 14px",
+                color: wished ? "#dc2626" : undefined,
+                borderColor: wished ? "#fca5a5" : undefined,
+              }}
+              aria-label={wished ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
+              title={wished ? "Đã lưu yêu thích" : "Lưu vào yêu thích"}
+              onClick={() => {
+                const nowWished = toggleWishlistItem(readStoredUser(), product);
+                setWished(nowWished);
+                setAddedMsg(nowWished ? "Đã thêm vào danh sách yêu thích." : "Đã bỏ khỏi danh sách yêu thích.");
+              }}
+            >
+              <VeloxIcon name="heart" />
+            </button>
           </div>
         </div>
       </section>
+
+      {/* Đánh giá & Nhận xét sản phẩm */}
+      <ProductReviewsSection productId={product.id} />
 
       {/* Sản phẩm liên quan */}
       {relatedProducts.length > 0 && (

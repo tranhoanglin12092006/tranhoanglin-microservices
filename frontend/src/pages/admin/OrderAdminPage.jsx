@@ -129,6 +129,44 @@ export default function OrderAdminPage() {
     }
   }
 
+  async function handleExportCsv() {
+    try {
+      setError("");
+      const all = await orderService.getAll();
+      const rows = Array.isArray(all) ? all : orders;
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const header = ["Ma don", "Khach hang", "So dien thoai", "Dia chi", "Tong tien", "Trang thai", "Ngay tao"];
+      const lines = [
+        header.map(esc).join(","),
+        ...rows.map((o) =>
+          [
+            `#${o.id}`,
+            o.customerName,
+            o.phone,
+            o.shippingAddress,
+            o.totalAmount ?? 0,
+            STATUS_LABELS[o.status] || o.status,
+            o.createdAt ? new Date(o.createdAt).toLocaleString("vi-VN") : "",
+          ]
+            .map(esc)
+            .join(",")
+        ),
+      ];
+      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `velox-don-hang-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setSuccess(`Đã xuất ${rows.length} đơn hàng ra file CSV (mở trực tiếp bằng Excel).`);
+    } catch (err) {
+      setError(extractErrorMessage(err, "Không thể xuất file CSV đơn hàng."));
+    }
+  }
+
   return (
     <div>
       <div className="admin-header">
@@ -138,6 +176,9 @@ export default function OrderAdminPage() {
         </div>
         <div className="ad-head-actions">
           <span className="ad-mono-tag tabular">{totalElements} đơn hàng</span>
+          <button type="button" className="btn btn-outline" onClick={handleExportCsv}>
+            Xuất CSV (Excel)
+          </button>
           <button type="button" className="btn btn-outline" onClick={() => loadOrders(page)}>
             Làm mới
           </button>

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import VeloxIcon from "./VeloxIcons";
+import HeaderActivityBell from "./HeaderActivityBell";
 import { readStoredUser, writeStoredUser } from "./VeloxAuthModal";
+import { loadWishlist } from "../../utils/wishlistStorage";
 
 export default function VeloxHeader({
   isHome = true,
@@ -24,13 +26,21 @@ export default function VeloxHeader({
   cartBtnRef,
 }) {
   const [user, setUser] = useState(readStoredUser);
+  const [liveWishCount, setLiveWishCount] = useState(() => loadWishlist(readStoredUser()).length);
 
   useEffect(() => {
-    const syncUser = () => setUser(readStoredUser());
+    const syncUser = () => {
+      const next = readStoredUser();
+      setUser(next);
+      setLiveWishCount(loadWishlist(next).length);
+    };
+    const syncWish = () => setLiveWishCount(loadWishlist(readStoredUser()).length);
     window.addEventListener("velox-auth-change", syncUser);
+    window.addEventListener("velox-wish-change", syncWish);
     window.addEventListener("storage", syncUser);
     return () => {
       window.removeEventListener("velox-auth-change", syncUser);
+      window.removeEventListener("velox-wish-change", syncWish);
       window.removeEventListener("storage", syncUser);
     };
   }, []);
@@ -93,6 +103,9 @@ export default function VeloxHeader({
             <NavLink to="/products" className={({ isActive }) => (isActive ? "active" : "")}>
               Sản phẩm
             </NavLink>
+            <NavLink to="/track-order" className={({ isActive }) => (isActive ? "active" : "")}>
+              Tra cứu đơn
+            </NavLink>
             <NavLink to="/news" className={({ isActive }) => (isActive ? "active" : "")}>
               Tin tức
             </NavLink>
@@ -129,25 +142,24 @@ export default function VeloxHeader({
                 <VeloxIcon name="keyboard" />
               </button>
             )}
-            <button
-              type="button"
+            <Link
+              to="/track-order"
               className="nav-tool nav-icon-only"
-              onClick={() => onOpenTrack?.()}
               aria-label="Tra cứu đơn hàng"
               title="Tra cứu đơn hàng"
             >
               <VeloxIcon name="package" />
-            </button>
-            <button
-              type="button"
+            </Link>
+            <HeaderActivityBell />
+            <Link
+              to="/wishlist"
               className="nav-tool"
-              onClick={onOpenWish}
               aria-label="Yêu thích"
               title="Sản phẩm yêu thích"
             >
               <VeloxIcon name="heart" />
-              <span className={`nav-count${wishCount > 0 ? " has-items" : ""}`}>{wishCount}</span>
-            </button>
+              <span className={`nav-count${liveWishCount > 0 ? " has-items" : ""}`}>{liveWishCount}</span>
+            </Link>
             <button
               ref={cartBtnRef}
               type="button"

@@ -45,7 +45,7 @@ foreach ($svc in $services) {
         $cmd = "`$host.UI.RawUI.WindowTitle = '$($svc.Name) :$($svc.Port)'; Set-Location '$svcPath'; java $jvmOpts -jar '$($jar.FullName)'"
         $mode = "JAR"
     } else {
-        $cmd = "`$host.UI.RawUI.WindowTitle = '$($svc.Name) :$($svc.Port)'; Set-Location '$svcPath'; .\mvnw.cmd spring-boot:run -o -DskipTests `"-Dspring-boot.run.jvmArguments=$jvmOpts`""
+        $cmd = "`$host.UI.RawUI.WindowTitle = '$($svc.Name) :$($svc.Port)'; Set-Location '$svcPath'; .\mvnw.cmd spring-boot:run -o '-Dmaven.test.skip=true' '-Daether.syncContext.named.factory=noop' '-Dspring-boot.run.jvmArguments=$jvmOpts'"
         $mode = "mvnw -o"
     }
 

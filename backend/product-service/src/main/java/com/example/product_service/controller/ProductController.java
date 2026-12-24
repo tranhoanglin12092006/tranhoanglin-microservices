@@ -65,6 +65,14 @@ public class ProductController {
         return ResponseEntity.ok(service.update(id, request));
     }
 
+    @PatchMapping("/{id}/quantity")
+    public ResponseEntity<Void> syncQuantity(
+            @PathVariable Long id,
+            @RequestParam Integer value) {
+        service.updateQuantity(id, Math.max(0, value));
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);

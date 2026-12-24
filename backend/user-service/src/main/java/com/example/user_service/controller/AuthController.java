@@ -28,4 +28,20 @@ public class AuthController {
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return userService.login(request);
     }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<java.util.Map<String, String>> forgotPassword(@RequestBody java.util.Map<String, String> body) {
+        userService.sendPasswordResetOtp(body.getOrDefault("email", ""));
+        return ResponseEntity.ok(java.util.Map.of("message", "Đã gửi mã OTP 6 số tới email của bạn (hiệu lực 10 phút)."));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<java.util.Map<String, String>> resetPassword(@RequestBody java.util.Map<String, String> body) {
+        userService.resetPasswordWithOtp(
+                body.getOrDefault("email", ""),
+                body.getOrDefault("otp", ""),
+                body.getOrDefault("newPassword", "")
+        );
+        return ResponseEntity.ok(java.util.Map.of("message", "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay."));
+    }
 }

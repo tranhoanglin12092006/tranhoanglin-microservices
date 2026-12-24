@@ -7,4 +7,6 @@ export const notificationService = {
   remove: async (id) => {
     await notificationApi.delete(`/notifications/${id}`);
   },
+  sendContactReply: async (data) =>
+    (await notificationApi.post("/notifications/contact-reply", data)).data,
 };
