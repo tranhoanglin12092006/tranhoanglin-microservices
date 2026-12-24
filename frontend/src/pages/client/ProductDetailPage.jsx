@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { productService } from "../../services/productService";
 import ProductCard, {
   formatCurrency,
@@ -14,15 +14,66 @@ import { loadWishlist, toggleWishlistItem } from "../../utils/wishlistStorage";
 
 export default function ProductDetailPage({ onAddToCart }) {
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [product, setProduct] = useState(null);
   const [productImages, setProductImages] = useState([]);
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [activeIdx, setActiveIdx] = useState(0);
-  const [qty, setQty] = useState(1);
+  const [qty, setQty] = useState(() => {
+    const raw = Number(searchParams.get("qty"));
+    return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
+  });
+
+  const updateUrlParams = (nextSize, nextQty) => {
+    const params = new URLSearchParams(searchParams);
+    if (nextSize != null && String(nextSize).trim() !== "") {
+      params.set("size", String(nextSize));
+    }
+    if (nextQty != null && Number(nextQty) >= 1) {
+      params.set("qty", String(Math.floor(Number(nextQty))));
+    }
+    setSearchParams(params, { replace: true });
+  };
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [addedMsg, setAddedMsg] = useState("");
   const [wished, setWished] = useState(false);
+  const [variants, setVariants] = useState([]);
+  const [selectedVariant, setSelectedVariant] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    productService
+      .getVariants(id)
+      .then((list) => {
+        if (!active) return;
+        const arr = Array.isArray(list) ? list : [];
+        setVariants(arr);
+        const urlSize = searchParams.get("size");
+        const matchedFromUrl = urlSize
+          ? arr.find((v) => String(v.size) === String(urlSize))
+          : null;
+        const chosen =
+          matchedFromUrl ||
+          arr.find((v) => Number(v.stockQuantity || 0) > 0) ||
+          arr[0] ||
+          null;
+        setSelectedVariant(chosen);
+        if (chosen && !matchedFromUrl) {
+          const curQty = Math.max(1, Number(searchParams.get("qty") || 1));
+          updateUrlParams(chosen.size, curQty);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setVariants([]);
+          setSelectedVariant(null);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   useEffect(() => {
     const syncWish = () => {
@@ -320,13 +371,59 @@ export default function ProductDetailPage({ onAddToCart }) {
           <div className="pd-stock">
             <span className={`p-stock-dot${isLow || isOut ? " low" : ""}`} />
             <span>
-              {isOut
+              {selectedVariant
+                ? Number(selectedVariant.stockQuantity || 0) <= 0
+                  ? `Size ${selectedVariant.size} tạm hết hàng`
+                  : `Size ${selectedVariant.size} còn ${selectedVariant.stockQuantity} sản phẩm`
+                : isOut
                 ? "Tạm hết hàng"
                 : isLow
                 ? `Sắp hết (còn ${qtyAvailable} sp)`
                 : `Còn ${qtyAvailable} sản phẩm`}
             </span>
           </div>
+
+          {variants.length > 0 && (
+            <div style={{ margin: "12px 0 4px" }}>
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink-muted, #52525b)", marginBottom: 8 }}>
+                Chọn Size EU <span style={{ fontWeight: 400 }}>(dữ liệu thật từ <code>product_variants</code>)</span>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {variants.map((v) => {
+                  const vQty = Number(v.stockQuantity || 0);
+                  const active = selectedVariant?.id === v.id;
+                  const out = vQty <= 0;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      disabled={out}
+                      onClick={() => {
+                        setSelectedVariant(v);
+                        updateUrlParams(v.size, qty);
+                      }}
+                      title={out ? `Size ${v.size} đã hết hàng` : `Còn ${vQty} sản phẩm`}
+                      style={{
+                        minWidth: 52,
+                        height: 38,
+                        padding: "0 12px",
+                        borderRadius: 8,
+                        border: active ? "1.5px solid #111111" : "1px solid #d4d4d8",
+                        background: active ? "#111111" : out ? "#f4f4f5" : "#ffffff",
+                        color: active ? "#ffffff" : out ? "#a1a1aa" : "#111111",
+                        fontWeight: 600,
+                        fontSize: 13,
+                        cursor: out ? "not-allowed" : "pointer",
+                        textDecoration: out ? "line-through" : "none",
+                      }}
+                    >
+                      {v.size}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {perfScores.length > 0 && (
             <div className="pd-scores">
@@ -350,7 +447,11 @@ export default function ProductDetailPage({ onAddToCart }) {
             <div className="pd-qty-box">
               <button
                 type="button"
-                onClick={() => setQty((q) => Math.max(1, Number(q || 1) - 1))}
+                onClick={() => {
+                  const next = Math.max(1, Number(qty || 1) - 1);
+                  setQty(next);
+                  updateUrlParams(selectedVariant?.size, next);
+                }}
                 disabled={qty <= 1 || isOut}
                 aria-label="Giảm số lượng"
               >
@@ -361,12 +462,20 @@ export default function ProductDetailPage({ onAddToCart }) {
                 min="1"
                 max={Math.max(1, qtyAvailable)}
                 value={qty}
-                onChange={(e) => setQty(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setQty(val);
+                  if (Number(val) >= 1) updateUrlParams(selectedVariant?.size, val);
+                }}
                 aria-label="Số lượng"
               />
               <button
                 type="button"
-                onClick={() => setQty((q) => Math.min(Math.max(1, qtyAvailable), Number(q || 1) + 1))}
+                onClick={() => {
+                  const next = Math.min(Math.max(1, qtyAvailable), Number(qty || 1) + 1);
+                  setQty(next);
+                  updateUrlParams(selectedVariant?.size, next);
+                }}
                 disabled={qty >= qtyAvailable || isOut}
                 aria-label="Tăng số lượng"
               >

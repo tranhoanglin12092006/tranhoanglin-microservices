@@ -400,6 +400,7 @@ export default function OrderAdminPage() {
                     <tr>
                       <th>Mã SP</th>
                       <th>Tên sản phẩm</th>
+                      <th>Size</th>
                       <th className="num-col">Đơn giá</th>
                       <th className="num-col">SL</th>
                       <th className="num-col">Thành tiền</th>
@@ -410,6 +411,7 @@ export default function OrderAdminPage() {
                       <tr key={item.id || item.productId}>
                         <td className="mono-cell">#{item.productId}</td>
                         <td style={{ fontWeight: 500 }}>{item.productName}</td>
+                        <td className="mono-cell">{item.size || "—"}</td>
                         <td className="num-col mono-cell">{formatCurrency(item.unitPrice)}</td>
                         <td className="num-col mono-cell">{item.quantity}</td>
                         <td className="num-col mono-cell" style={{ fontWeight: 500, color: "var(--ad-ink)" }}>

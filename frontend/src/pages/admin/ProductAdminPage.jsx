@@ -3,6 +3,7 @@ import { productService } from "../../services/productService";
 import { categoryService } from "../../services/categoryService";
 import { brandService } from "../../services/brandService";
 import { inventoryService } from "../../services/inventoryService";
+import ProductVariantsManager from "../../components/ProductVariantsManager";
 import { formatCurrency, parseImageMeta } from "../../components/ProductCard";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 import VeloxFitImg from "../../components/velox/VeloxFitImg";
@@ -32,6 +33,9 @@ const EMPTY_FORM = {
   imageUrlInput: "",
 };
 
+const QUICK_SIZES = ["38", "39", "40", "41", "42", "43", "44"];
+const DEFAULT_QUICK_SIZES = ["39", "40", "41", "42", "43"];
+
 export default function ProductAdminPage() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -51,6 +55,7 @@ export default function ProductAdminPage() {
   const [galleryLoading, setGalleryLoading] = useState(false);
   const [galleryUrlInput, setGalleryUrlInput] = useState("");
   const [gallerySaving, setGallerySaving] = useState(false);
+  const [selectedSizes, setSelectedSizes] = useState(DEFAULT_QUICK_SIZES);
   const galleryFileRef = useRef(null);
 
   const [keyword, setKeyword] = useState("");
@@ -131,6 +136,7 @@ export default function ProductAdminPage() {
     setImgMode("upload");
     setGallery([]);
     setGalleryUrlInput("");
+    setSelectedSizes(DEFAULT_QUICK_SIZES);
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (galleryFileRef.current) galleryFileRef.current.value = "";
   };
@@ -402,13 +408,15 @@ export default function ProductAdminPage() {
         setSuccess(`Cập nhật sản phẩm #${editingId} thành công.`);
       } else {
         const created = await productService.create(payload);
-        // Tự động tạo bản ghi tồn kho tương ứng bên inventory-service (:8084)
+        // Tự động tạo bản ghi tồn kho tổng bên inventory-service (:8084)
         let invSynced = false;
+        let variantsCreated = 0;
         if (created?.id) {
+          const totalQty = Math.max(0, Number(payload.quantity || 0));
           try {
             await inventoryService.create({
               productId: created.id,
-              stockQuantity: Math.max(0, Number(payload.quantity || 0)),
+              stockQuantity: totalQty,
               reservedQuantity: 0,
               minThreshold: 5,
             });
@@ -416,11 +424,31 @@ export default function ProductAdminPage() {
           } catch {
             invSynced = false;
           }
+
+          // Tự động tạo các biến thể size (product_variants) & chia đều tồn kho từ quantity
+          if (selectedSizes.length > 0) {
+            const baseQty = Math.floor(totalQty / selectedSizes.length);
+            const rem = totalQty % selectedSizes.length;
+            for (let i = 0; i < selectedSizes.length; i++) {
+              const sz = selectedSizes[i];
+              const szQty = baseQty + (i < rem ? 1 : 0);
+              try {
+                await productService.createVariant(created.id, {
+                  size: sz,
+                  stockQuantity: szQty,
+                  active: true,
+                });
+                variantsCreated += 1;
+              } catch {
+                // bỏ qua nếu trùng hoặc lỗi đơn lẻ
+              }
+            }
+          }
         }
         setSuccess(
           invSynced
-            ? `Thêm sản phẩm mới (#${created.id}) & đồng bộ tồn kho thành công.`
-            : "Thêm sản phẩm mới thành công (chưa đồng bộ được Inventory Service :8084)."
+            ? `Thêm sản phẩm mới (#${created.id})${variantsCreated > 0 ? `, tạo ${variantsCreated} size` : ""} & đồng bộ tồn kho thành công.`
+            : `Thêm sản phẩm mới (#${created.id})${variantsCreated > 0 ? ` (${variantsCreated} size)` : ""} thành công (chưa đồng bộ được Inventory Service :8084).`
         );
       }
       closeModal();
@@ -1057,6 +1085,62 @@ export default function ProductAdminPage() {
                   </>
                 )}
               </div>
+
+              {editingId ? (
+                <ProductVariantsManager
+                  productId={editingId}
+                  onTotalChanged={() => loadProducts(page)}
+                />
+              ) : (
+                <div
+                  style={{
+                    marginTop: 14,
+                    padding: "12px 14px",
+                    borderRadius: 10,
+                    border: "1px solid var(--ad-line)",
+                    background: "var(--ad-bg)",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, gap: 8, flexWrap: "wrap" }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ad-ink)" }}>
+                      Tạo nhanh Size EU (<code>product_variants</code>)
+                    </span>
+                    <span style={{ fontSize: 11.5, color: "var(--ad-muted)" }}>
+                      Đã chọn {selectedSizes.length} size · Tự chia đều tồn kho
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {QUICK_SIZES.map((sz) => {
+                      const active = selectedSizes.includes(sz);
+                      return (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() =>
+                            setSelectedSizes((prev) =>
+                              prev.includes(sz) ? prev.filter((x) => x !== sz) : [...prev, sz].sort()
+                            )
+                          }
+                          style={{
+                            minWidth: 44,
+                            height: 32,
+                            padding: "0 10px",
+                            borderRadius: 8,
+                            border: active ? "1.5px solid #111111" : "1px solid var(--ad-line-strong)",
+                            background: active ? "#111111" : "#ffffff",
+                            color: active ? "#ffffff" : "var(--ad-ink)",
+                            fontWeight: 600,
+                            fontSize: 12.5,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {sz}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <details
                 style={{

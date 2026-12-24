@@ -264,6 +264,11 @@ export default function OrderSuccessPage() {
                           <div style={{ fontWeight: 500, color: "var(--ink)" }}>
                             {item.productName}
                           </div>
+                          {item.size != null && String(item.size).trim() !== "" && (
+                            <div style={{ fontSize: 12, color: "var(--ink-secondary)", marginTop: 3 }}>
+                              Size EU {item.size}
+                            </div>
+                          )}
                           <div className="mono" style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>
                             {formatCurrency(item.unitPrice)} × {item.quantity}
                           </div>

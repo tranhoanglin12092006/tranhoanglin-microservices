@@ -47,4 +47,17 @@ public class Voucher {
 
     @Column(name = "end_date", nullable = false)
     private LocalDateTime endDate;
+
+    // Phạm vi áp dụng: GLOBAL (giảm chung) | SPECIFIC (giảm riêng theo sản phẩm / khách hàng)
+    @Column(name = "scope", length = 20)
+    private String scope = "GLOBAL";
+
+    @Column(name = "target_product_ids", length = 500)
+    private String targetProductIds;
+
+    @Column(name = "target_user_id")
+    private Long targetUserId;
+
+    @Column(name = "description", length = 300)
+    private String description;
 }

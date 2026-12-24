@@ -34,6 +34,7 @@ export default function AppRoutes({
   selectedProducts,
   onAddToCart,
   onUpdateQuantity,
+  onUpdateSize,
   onRemoveItem,
   onClearCart,
   onReplaceCart,
@@ -48,6 +49,7 @@ export default function AppRoutes({
             cartCount={totalCount}
             cartItems={selectedProducts}
             onUpdateQuantity={onUpdateQuantity}
+            onUpdateSize={onUpdateSize}
             onRemoveItem={onRemoveItem}
             onClearCart={onClearCart}
           />

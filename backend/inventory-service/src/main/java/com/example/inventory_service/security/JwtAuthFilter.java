@@ -28,7 +28,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String p = req.getRequestURI();
 
         // Cho phép GET đọc tồn kho và POST /api/inventory-transactions (gọi nội bộ từ order-service)
-        boolean isAdminWrite = p.startsWith("/api/inventories")
+        boolean isAdminWrite = (p.startsWith("/api/inventories")
+                || p.startsWith("/api/suppliers")
+                || p.startsWith("/api/import-receipts"))
                 && ("POST".equalsIgnoreCase(m) || "PUT".equalsIgnoreCase(m) || "DELETE".equalsIgnoreCase(m));
 
         if (!isAdminWrite) {

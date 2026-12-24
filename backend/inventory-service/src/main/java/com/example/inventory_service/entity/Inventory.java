@@ -20,8 +20,11 @@ public class Inventory {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "product_id", nullable = false, unique = true)
+    @Column(name = "product_id", nullable = false)
     private Long productId;
+
+    @Column(name = "variant_id")
+    private Long variantId;
 
     @Column(name = "stock_quantity", nullable = false)
     private Integer stockQuantity;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import VeloxIcon from "./VeloxIcons";
 import VeloxFitImg from "./VeloxFitImg";
 import { BOX_AR, QUICK_SIZES, SHOP_CONFIG, SHOES, fmtVnd } from "../../data/veloxData";
+import { fetchVariantsMap } from "../../utils/variantsCache";
 
 export default function VeloxHeroStage({
   catalog = SHOES,
@@ -32,7 +33,21 @@ export default function VeloxHeroStage({
   const [heroBagTxt, setHeroBagTxt] = useState("Thêm vào giỏ");
   const [displayedPrice, setDisplayedPrice] = useState(shoe.price);
   const [railScroll, setRailScroll] = useState({ left: false, right: false });
+  const [variantsMap, setVariantsMap] = useState({});
   const displayedPriceRef = useRef(shoe.price);
+
+  useEffect(() => {
+    let active = true;
+    fetchVariantsMap().then((map) => {
+      if (active) setVariantsMap(map);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const currentVariants = variantsMap[Number(shoe?.productId ?? shoe?.id)] || [];
+  const selectedVariantObj = currentVariants.find((v) => String(v.size) === String(selectedSize));
   const prevCurRef = useRef(cur);
 
   // Theo dõi trạng thái cuộn của thanh thumbnail để bật/tắt nút < >
@@ -260,17 +275,41 @@ export default function VeloxHeroStage({
             <div className="hero-size-row">
               <span className="hero-size-label">Size EU</span>
               <div className="hero-size-group" role="group" aria-label="Chọn size nhanh">
-                {QUICK_SIZES.map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    className={`qs-btn${selectedSize === sz ? " active" : ""}`}
-                    onClick={() => onSelectSize(sz)}
-                  >
-                    {sz}
-                  </button>
-                ))}
+                {currentVariants.length > 0
+                  ? currentVariants.map((v) => {
+                      const vQty = Number(v.stockQuantity || 0);
+                      const isOut = vQty <= 0;
+                      const isActive = String(selectedSize) === String(v.size);
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          disabled={isOut}
+                          title={isOut ? `Size ${v.size} tạm hết hàng` : `Size ${v.size} còn ${vQty} sp`}
+                          className={`qs-btn${isActive ? " active" : ""}`}
+                          style={isOut ? { opacity: 0.4, textDecoration: "line-through", cursor: "not-allowed" } : undefined}
+                          onClick={() => onSelectSize(Number(v.size) || v.size)}
+                        >
+                          {v.size}
+                        </button>
+                      );
+                    })
+                  : QUICK_SIZES.map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        className={`qs-btn${selectedSize === sz ? " active" : ""}`}
+                        onClick={() => onSelectSize(sz)}
+                      >
+                        {sz}
+                      </button>
+                    ))}
               </div>
+              {selectedVariantObj && (
+                <span style={{ fontSize: 11.5, color: "var(--ink-muted)", marginLeft: 8 }}>
+                  ({Number(selectedVariantObj.stockQuantity || 0)} sp)
+                </span>
+              )}
             </div>
 
             <div className="hero-actions">

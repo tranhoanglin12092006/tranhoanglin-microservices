@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { BrowserRouter, useLocation, useNavigate } from "react-router-dom";
 import AppRoutes from "./routes/AppRoutes";
 import { readStoredUser } from "./components/velox/VeloxAuthModal";
-import { loadProductsCart, saveProductsCart } from "./utils/cartStorage";
+import { loadProductsCart, saveProductsCart, upsertSharedProductItem } from "./utils/cartStorage";
 
 const LOGIN_REQUIRED_MSG = "Vui lòng đăng nhập để sử dụng giỏ hàng.";
 
@@ -83,6 +83,13 @@ function AppContent() {
     );
   };
 
+  const handleUpdateSize = (productId, size) => {
+    if (!requireLoginForCart()) return;
+    const item = selectedProducts.find((product) => Number(product.id) === Number(productId));
+    if (!item) return;
+    upsertSharedProductItem(currentUser, { ...item, size }, Number(item.quantity || 1));
+  };
+
   const handleRemoveItem = (productId) => {
     setSelectedProducts((prev) => prev.filter((item) => item.id !== productId));
   };
@@ -101,6 +108,7 @@ function AppContent() {
       selectedProducts={selectedProducts}
       onAddToCart={handleAddToCart}
       onUpdateQuantity={handleUpdateQuantity}
+      onUpdateSize={handleUpdateSize}
       onRemoveItem={handleRemoveItem}
       onClearCart={handleClearCart}
       onReplaceCart={handleReplaceCart}

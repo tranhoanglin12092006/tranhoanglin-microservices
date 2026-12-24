@@ -11,5 +11,7 @@ public record OrderItemRequest(
 
         @NotNull(message = "Số lượng không được để trống")
         @Min(value = 1, message = "Số lượng phải lớn hơn 0")
-        Integer quantity
+        Integer quantity,
+
+        String size
 ) {}

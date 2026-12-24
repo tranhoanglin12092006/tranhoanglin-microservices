@@ -24,6 +24,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -117,7 +119,20 @@ public class OrderService {
                 throw new ResourceNotFoundException("Không tìm thấy thông tin giá sản phẩm: " + itemReq.productId());
             }
 
-            inventoryClient.reserve(product.id(), itemReq.quantity(), "Giữ hàng cho đơn mới");
+            String itemSize = (itemReq.size() != null && !itemReq.size().isBlank()) ? itemReq.size().trim() : null;
+            inventoryClient.reserve(product.id(), itemReq.quantity(),
+                    itemSize != null ? "Giữ hàng cho đơn mới (size " + itemSize + ")" : "Giữ hàng cho đơn mới");
+
+            if (itemSize != null) {
+                try {
+                    productClient.adjustVariantStock(product.id(), itemSize, -itemReq.quantity());
+                } catch (Exception ex) {
+                    inventoryClient.release(product.id(), itemReq.quantity(),
+                            "Hoàn giữ hàng do lỗi trừ tồn kho size " + itemSize);
+                    throw new IllegalArgumentException(
+                            "Không thể trừ tồn kho size " + itemSize + " cho sản phẩm " + product.name() + ": " + ex.getMessage());
+                }
+            }
 
             BigDecimal amount = product.price().multiply(BigDecimal.valueOf(itemReq.quantity()));
             totalAmount = totalAmount.add(amount);
@@ -127,6 +142,7 @@ public class OrderService {
             orderItem.setProductId(product.id());
             orderItem.setProductName(product.name());
             orderItem.setQuantity(itemReq.quantity());
+            orderItem.setSize(itemSize);
             orderItem.setUnitPrice(product.price());
             order.getOrderItems().add(orderItem);
         }
@@ -145,7 +161,7 @@ public class OrderService {
             paymentClient.createPayment(saved.getId(), request.paymentMethodId(), saved.getTotalAmount());
         }
 
-        orderNotificationProducer.sendOrderNotification(new OrderNotificationEvent(
+        sendOrderNotificationAfterCommit(new OrderNotificationEvent(
                 saved.getCustomerId(),
                 saved.getId(),
                 OrderConstants.NOTIF_TYPE_ORDER_STATUS,
@@ -208,6 +224,9 @@ public class OrderService {
 
         if (OrderConstants.STATUS_CANCELLED.equals(newStatus) && !OrderConstants.STATUS_CANCELLED.equals(oldStatus)) {
             for (OrderItem item : existing.getOrderItems()) {
+                if (item.getSize() != null && !item.getSize().isBlank()) {
+                    productClient.adjustVariantStock(item.getProductId(), item.getSize(), item.getQuantity());
+                }
                 inventoryClient.release(item.getProductId(), item.getQuantity(), "Hoàn hàng do hủy đơn #" + id);
             }
         }
@@ -223,7 +242,7 @@ public class OrderService {
         Order saved = repository.save(existing);
 
         if (!newStatus.equals(oldStatus)) {
-            orderNotificationProducer.sendOrderNotification(new OrderNotificationEvent(
+            sendOrderNotificationAfterCommit(new OrderNotificationEvent(
                     saved.getCustomerId(),
                     saved.getId(),
                     OrderConstants.NOTIF_TYPE_ORDER_STATUS,
@@ -234,6 +253,19 @@ public class OrderService {
         }
 
         return toResponse(saved);
+    }
+
+    private void sendOrderNotificationAfterCommit(OrderNotificationEvent event) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            orderNotificationProducer.sendOrderNotification(event);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                orderNotificationProducer.sendOrderNotification(event);
+            }
+        });
     }
 
     public void delete(Long id) {
@@ -260,7 +292,8 @@ public class OrderService {
                         item.getProductId(),
                         item.getProductName(),
                         item.getQuantity(),
-                        item.getUnitPrice()
+                        item.getUnitPrice(),
+                        item.getSize()
                 ))
                 .toList();
 

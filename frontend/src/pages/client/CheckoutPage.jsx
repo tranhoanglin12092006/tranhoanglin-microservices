@@ -7,6 +7,7 @@ import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 import { readStoredUser } from "../../components/velox/VeloxAuthModal";
 import { formatCurrency, parseImageMeta } from "../../components/ProductCard";
 import { saveHomeCart, saveProductsCart } from "../../utils/cartStorage";
+import { clearVariantsCache } from "../../utils/variantsCache";
 import VeloxFitImg from "../../components/velox/VeloxFitImg";
 import VeloxIcon from "../../components/velox/VeloxIcons";
 
@@ -160,15 +161,17 @@ export default function CheckoutPage({ cartItems = [], onClearCart }) {
         items: cartItems.map((it) => ({
           productId: Number(it.id),
           quantity: Number(it.quantity || 1),
+          size: it.size != null && String(it.size).trim() !== "" ? String(it.size).trim() : undefined,
         })),
       };
 
       const result = await orderService.create(payload);
 
-      // Xóa sạch giỏ hàng dùng chung (và cả cache trang chủ) sau khi tạo đơn
+      // Xóa sạch giỏ hàng dùng chung (và cả cache trang chủ + tồn kho biến thể size) sau khi tạo đơn
       onClearCart?.();
       saveProductsCart(user, [], true);
       saveHomeCart(user, [], []);
+      clearVariantsCache();
 
       // Nếu chọn thanh toán online VNPAY: tạo link VNPay Sandbox & chuyển hướng
       if (payMethod === "VNPAY") {
@@ -204,7 +207,8 @@ export default function CheckoutPage({ cartItems = [], onClearCart }) {
                     productId: it.id,
                     productName: it.name,
                     quantity: it.quantity,
-                    price: it.price,
+                    unitPrice: it.price,
+                    size: it.size,
                   })),
           },
         },

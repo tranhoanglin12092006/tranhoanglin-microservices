@@ -51,4 +51,19 @@ export const productService = {
   deleteReview: async (productId, reviewId) => {
     await productApi.delete(`/products/${productId}/reviews/${reviewId}`);
   },
+  getVariants: async (productId) => {
+    const response = await productApi.get(`/products/${productId}/variants`);
+    return response.data;
+  },
+  createVariant: async (productId, data) => {
+    const response = await productApi.post(`/products/${productId}/variants`, data);
+    return response.data;
+  },
+  updateVariant: async (productId, variantId, data) => {
+    const response = await productApi.put(`/products/${productId}/variants/${variantId}`, data);
+    return response.data;
+  },
+  removeVariant: async (productId, variantId) => {
+    await productApi.delete(`/products/${productId}/variants/${variantId}`);
+  },
 };

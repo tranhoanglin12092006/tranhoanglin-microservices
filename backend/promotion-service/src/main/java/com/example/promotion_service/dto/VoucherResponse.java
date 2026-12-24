@@ -13,5 +13,9 @@ public record VoucherResponse(
         Integer usedCount,
         Boolean active,
         LocalDateTime startDate,
-        LocalDateTime endDate
+        LocalDateTime endDate,
+        String scope,
+        String targetProductIds,
+        Long targetUserId,
+        String description
 ) {}

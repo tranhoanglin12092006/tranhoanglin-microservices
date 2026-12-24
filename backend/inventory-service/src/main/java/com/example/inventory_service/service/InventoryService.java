@@ -22,7 +22,7 @@ public class InventoryService {
     private InventoryResponse toResponse(Inventory inv) {
         int available = Math.max(0, inv.getStockQuantity() - inv.getReservedQuantity());
         return new InventoryResponse(
-                inv.getId(), inv.getProductId(), inv.getStockQuantity(),
+                inv.getId(), inv.getProductId(), inv.getVariantId(), inv.getStockQuantity(),
                 inv.getReservedQuantity(), available, inv.getMinThreshold(), inv.getUpdatedAt()
         );
     }
@@ -44,6 +44,7 @@ public class InventoryService {
     public InventoryResponse create(InventoryRequest request) {
         Inventory inv = new Inventory();
         inv.setProductId(request.productId());
+        inv.setVariantId(request.variantId());
         inv.setStockQuantity(request.stockQuantity());
         inv.setReservedQuantity(request.reservedQuantity() != null ? request.reservedQuantity() : 0);
         inv.setMinThreshold(request.minThreshold() != null ? request.minThreshold() : 5);
@@ -54,6 +55,9 @@ public class InventoryService {
     public InventoryResponse update(Long id, InventoryRequest request) {
         Inventory existing = findOrThrow(id);
         existing.setProductId(request.productId());
+        if (request.variantId() != null) {
+            existing.setVariantId(request.variantId());
+        }
         existing.setStockQuantity(request.stockQuantity());
         if (request.reservedQuantity() != null) {
             existing.setReservedQuantity(request.reservedQuantity());

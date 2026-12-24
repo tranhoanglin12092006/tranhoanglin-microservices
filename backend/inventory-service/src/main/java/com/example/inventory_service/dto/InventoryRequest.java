@@ -9,6 +9,8 @@ public record InventoryRequest(
         @Positive(message = "Mã sản phẩm phải lớn hơn 0")
         Long productId,
 
+        Long variantId,
+
         @NotNull(message = "Số lượng tồn kho không được để trống")
         @PositiveOrZero(message = "Số lượng tồn kho phải >= 0")
         Integer stockQuantity,

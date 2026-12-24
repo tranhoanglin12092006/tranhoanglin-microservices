@@ -1,4 +1,5 @@
 import { orderApi } from "./api";
+import { clearVariantsCache } from "../utils/variantsCache";
 
 export const orderService = {
   getAll: async () => {
@@ -19,6 +20,9 @@ export const orderService = {
   },
   update: async (id, data) => {
     const response = await orderApi.put(`/orders/${id}`, data);
+    if (String(data?.status || "").trim().toUpperCase() === "CANCELLED") {
+      clearVariantsCache();
+    }
     return response.data;
   },
   remove: async (id) => {

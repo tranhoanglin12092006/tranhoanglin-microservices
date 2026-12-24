@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import VeloxIcon from "./VeloxIcons";
 import VeloxFitImg from "./VeloxFitImg";
 import { QUICK_SIZES, fmtVnd } from "../../data/veloxData";
+import { fetchVariantsMap } from "../../utils/variantsCache";
 
 export default function VeloxProductCard({
   shoe,
@@ -18,6 +19,19 @@ export default function VeloxProductCard({
   onToggleCompare,
 }) {
   const [morphed, setMorphed] = useState(false);
+  const [variants, setVariants] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    const pid = Number(shoe?.productId ?? shoe?.id);
+    if (!pid) return undefined;
+    fetchVariantsMap().then((map) => {
+      if (active) setVariants(map[pid] || []);
+    });
+    return () => {
+      active = false;
+    };
+  }, [shoe?.productId, shoe?.id]);
 
   const handleAdd = () => {
     onAddToCart(idx, selectedSize);
@@ -57,19 +71,37 @@ export default function VeloxProductCard({
           <VeloxFitImg shoe={shoe} width={shoe.type === "sheet" ? 1600 : 420} />
         </div>
 
-        {/* Thanh chọn nhanh size EU khi di chuột */}
+        {/* Thanh chọn nhanh size EU thật từ bảng product_variants */}
         <div className="p-qsize-strip" onClick={(e) => e.stopPropagation()}>
-          {QUICK_SIZES.map((sz) => (
-            <button
-              key={sz}
-              type="button"
-              className="p-qsz-btn"
-              title={`Thêm nhanh size EU ${sz}`}
-              onClick={() => onQuickAddAndOpenCart(idx, sz)}
-            >
-              {sz}
-            </button>
-          ))}
+          {variants.length > 0
+            ? variants.map((v) => {
+                const vQty = Number(v.stockQuantity || 0);
+                const isOut = vQty <= 0;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    disabled={isOut}
+                    className="p-qsz-btn"
+                    style={isOut ? { opacity: 0.4, textDecoration: "line-through", cursor: "not-allowed" } : undefined}
+                    title={isOut ? `Size EU ${v.size} tạm hết hàng` : `Size EU ${v.size} (còn ${vQty} sp)`}
+                    onClick={() => onQuickAddAndOpenCart(idx, Number(v.size) || v.size)}
+                  >
+                    {v.size}
+                  </button>
+                );
+              })
+            : QUICK_SIZES.map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  className="p-qsz-btn"
+                  title={`Thêm nhanh size EU ${sz}`}
+                  onClick={() => onQuickAddAndOpenCart(idx, sz)}
+                >
+                  {sz}
+                </button>
+              ))}
         </div>
       </div>
 

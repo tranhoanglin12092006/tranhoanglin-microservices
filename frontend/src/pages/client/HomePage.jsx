@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../../styles/veloxHome.css";
 import {
-  ADDONS,
   BOX_AR,
   LS_KEY,
   SHOP_CONFIG,
@@ -18,6 +17,7 @@ import { orderService } from "../../services/orderService";
 import { promotionService } from "../../services/promotionService";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 import { readStoredUser } from "../../components/velox/VeloxAuthModal";
+import { clearVariantsCache } from "../../utils/variantsCache";
 import { loadWishlist, toggleWishlistItem } from "../../utils/wishlistStorage";
 import {
   loadHomeCart,
@@ -66,6 +66,7 @@ export default function HomePage() {
   // Giỏ hàng tách riêng theo từng tài khoản trong localStorage
   const [cart, setCart] = useState(initialUserCart.cart);
   const [cartAddons, setCartAddons] = useState(initialUserCart.addons);
+  const [addons, setAddons] = useState([]);
   const [wished, setWished] = useState(() => new Set(initial.wished));
   const [memberPoints, setMemberPoints] = useState(initial.points);
   const [orders, setOrders] = useState(initial.orders);
@@ -125,14 +126,28 @@ export default function HomePage() {
       if (Array.isArray(apiProducts) && apiProducts.length > 0) {
         resolvedCatalog = mapBackendProductsToCatalog(apiProducts);
         setCatalog(resolvedCatalog);
+        const liveAddons = apiProducts
+          .filter((p) => String(p.categoryName || "").toLowerCase().includes("phụ kiện") && Number(p.quantity || 0) > 0)
+          .map((p) => ({
+            id: Number(p.id),
+            name: p.name,
+            price: Number(p.price || 0),
+            desc: p.description || `Còn ${Number(p.quantity || 0)} sản phẩm`,
+            stock: Number(p.quantity || 0),
+            imageMetaJson: p.imageMetaJson,
+          }));
+        setAddons(liveAddons);
+        setCartAddons((prev) => prev.filter((id) => liveAddons.some((addon) => Number(addon.id) === Number(id))));
         setDataSource("api");
         setCur((prev) => (prev < resolvedCatalog.length ? prev : 0));
       } else {
         setCatalog([]);
+        setAddons([]);
         setDataSource("empty");
       }
     } catch (err) {
       setCatalog([]);
+      setAddons([]);
       setDataSource("error");
       setFetchError(
         err.response?.data?.message ||
@@ -153,8 +168,10 @@ export default function HomePage() {
 
     // Luôn đồng bộ chính xác từ giỏ hàng dùng chung velox_cart_products_id_<userId> (kể cả khi giỏ trống sau checkout)
     const sharedItems = loadProductsCart(currentUser);
+    const savedAddonIds = loadHomeCart(currentUser).addons.map(Number);
     if (resolvedCatalog.length > 0) {
       const fromShared = sharedItems
+        .filter((it) => !savedAddonIds.includes(Number(it.id)))
         .map((it) => {
           const idx = resolvedCatalog.findIndex(
             (s) => Number(s.productId) === Number(it.id)
@@ -193,6 +210,7 @@ export default function HomePage() {
         if (shared.length > 0 && catalog.length > 0) {
           setCart(
             shared
+              .filter((it) => !saved.addons.some((id) => Number(id) === Number(it.id)))
               .map((it) => {
                 const idx = catalog.findIndex((s) => Number(s.productId) === Number(it.id));
                 return idx > -1
@@ -305,14 +323,14 @@ export default function HomePage() {
       return sum + (item?.price || 0) * it.qty;
     }, 0);
     const addonsSub = cartAddons.reduce((sum, id) => {
-      const a = ADDONS.find((x) => x.id === id);
+      const a = addons.find((x) => Number(x.id) === Number(id));
       return sum + (a ? a.price : 0);
     }, 0);
     const sub = shoesSub + addonsSub;
     const disc = promoCodeApplied ? Math.min(sub, Number(promoDiscountAmount || 0)) : 0;
     const count = cart.reduce((s, it) => s + it.qty, 0) + cartAddons.length;
     return { cartSub: sub, cartDisc: disc, cartTotal: Math.max(0, sub - disc), cartCount: count };
-  }, [cart, cartAddons, catalog, promoCodeApplied, promoDiscountAmount]);
+  }, [cart, cartAddons, addons, catalog, promoCodeApplied, promoDiscountAmount]);
 
   // Hiệu ứng bump cho badge giỏ hàng
   useEffect(() => {
@@ -1060,6 +1078,7 @@ export default function HomePage() {
         activePanel={activePanel}
         cart={cart}
         cartAddons={cartAddons}
+        addons={addons}
         wishedSet={wished}
         promoCodeApplied={promoCodeApplied}
         cartSub={cartSub}
@@ -1072,11 +1091,22 @@ export default function HomePage() {
         onChangeItemQty={handleChangeItemQty}
         onRemoveCartItem={handleRemoveCartItem}
         onAddAddon={(id) => {
-          setCartAddons((prev) => (prev.includes(id) ? prev : [...prev, id]));
-          const a = ADDONS.find((x) => x.id === id);
+          const addon = addons.find((x) => Number(x.id) === Number(id));
+          if (!addon) return;
+          setCartAddons((prev) => (prev.some((x) => Number(x) === Number(id)) ? prev : [...prev, Number(id)]));
+          upsertSharedProductItem(currentUser, {
+            id: addon.id,
+            name: addon.name,
+            price: addon.price,
+            imageMetaJson: addon.imageMetaJson,
+          }, 1);
+          const a = addon;
           if (a) showToast(`Đã thêm ${a.name}`);
         }}
-        onRemoveAddon={(id) => setCartAddons((prev) => prev.filter((x) => x !== id))}
+        onRemoveAddon={(id) => {
+          setCartAddons((prev) => prev.filter((x) => Number(x) !== Number(id)));
+          upsertSharedProductItem(currentUser, { id: Number(id) }, 0);
+        }}
         onApplyPromo={async (code) => {
           const clean = String(code || "").trim().toUpperCase();
           if (!clean) {
@@ -1105,9 +1135,20 @@ export default function HomePage() {
         }}
         onOpenCheckout={() => {
           if (!requireLoginForCart("Vui lòng đăng nhập để tiến hành thanh toán.")) return;
-          if (cart.length === 0) {
+          if (cart.length === 0 && cartAddons.length === 0) {
             showToast("Giỏ hàng hiện đang trống");
             return;
+          }
+          for (const id of cartAddons) {
+            const addon = addons.find((item) => Number(item.id) === Number(id));
+            if (addon) {
+              upsertSharedProductItem(currentUser, {
+                id: addon.id,
+                name: addon.name,
+                price: addon.price,
+                imageMetaJson: addon.imageMetaJson,
+              }, 1);
+            }
           }
           setActivePanel(null);
           navigate("/checkout", {
@@ -1168,7 +1209,13 @@ export default function HomePage() {
           const backendItems = cart
             .map((it) => {
               const s = catalog[it.idx] || catalog.find((x) => x.productId === it.productId);
-              return s?.productId ? { productId: Number(s.productId), quantity: Number(it.qty) } : null;
+              return s?.productId
+                ? {
+                    productId: Number(s.productId),
+                    quantity: Number(it.qty),
+                    size: it.size != null && String(it.size).trim() !== "" ? String(it.size).trim() : undefined,
+                  }
+                : null;
             })
             .filter(Boolean);
 
@@ -1184,6 +1231,7 @@ export default function HomePage() {
                 items: backendItems,
               });
               code = result?.orderCode || (result?.id ? `ORD-${result.id}` : code);
+              clearVariantsCache();
               // Xóa các cart-items đã đặt khỏi backend
               await Promise.allSettled(
                 cart

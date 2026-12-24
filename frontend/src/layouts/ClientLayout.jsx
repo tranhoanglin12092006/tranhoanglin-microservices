@@ -8,6 +8,7 @@ import VeloxHeader from "../components/velox/VeloxHeader";
 import { formatCurrency, parseImageMeta } from "../components/ProductCard";
 import VeloxFitImg from "../components/velox/VeloxFitImg";
 import { readStoredUser } from "../components/velox/VeloxAuthModal";
+import { clearVariantsCache, fetchVariantsMap } from "../utils/variantsCache";
 import { promotionService } from "../services/promotionService";
 import { extractErrorMessage } from "../components/SimpleCatalogAdmin";
 
@@ -32,6 +33,7 @@ export default function ClientLayout({
   cartCount,
   cartItems = [],
   onUpdateQuantity,
+  onUpdateSize,
   onRemoveItem,
   onClearCart,
 }) {
@@ -57,9 +59,13 @@ export default function ClientLayout({
   const [promoInput, setPromoInput] = useState("");
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [promoError, setPromoError] = useState("");
+  const [variantsMap, setVariantsMap] = useState({});
 
   useEffect(() => {
     if (!cartDrawerOpen) return;
+    fetchVariantsMap()
+      .then((map) => setVariantsMap(map || {}))
+      .catch(() => {});
     promotionService
       .getAll()
       .then((list) => {
@@ -145,9 +151,11 @@ export default function ClientLayout({
         items: cartItems.map((product) => ({
           productId: product.id,
           quantity: Number(product.quantity),
+          size: product.size != null && String(product.size).trim() !== "" ? String(product.size).trim() : undefined,
         })),
       });
       onClearCart?.();
+      clearVariantsCache();
       setCartDrawerOpen(false);
       navigate("/order-success", { state: { order: result } });
     } catch (err) {
@@ -329,11 +337,38 @@ export default function ClientLayout({
                             {item.name}
                             {item.colorName ? ` · ${item.colorName}` : ""}
                           </div>
-                          {item.size && (
+                          {(Array.isArray(variantsMap[Number(item.id)]) && variantsMap[Number(item.id)].length > 0) || item.size ? (
                             <div className="c-meta">
-                              Size <span className="mono">EU {item.size}</span>
+                              {Array.isArray(variantsMap[Number(item.id)]) && variantsMap[Number(item.id)].length > 0 ? (
+                                <>
+                                  Size{" "}
+                                  <select
+                                    className="size-sel"
+                                    aria-label={`Đổi size ${item.name}`}
+                                    value={item.size ? String(item.size) : ""}
+                                    onChange={(event) => onUpdateSize?.(item.id, event.target.value)}
+                                  >
+                                    {!item.size && <option value="" disabled>Chọn size</option>}
+                                    {variantsMap[Number(item.id)].map((variant) => {
+                                      const size = String(variant.size);
+                                      const stock = Number(variant.stockQuantity || 0);
+                                      return (
+                                        <option
+                                          key={variant.id || size}
+                                          value={size}
+                                          disabled={stock <= 0 && size !== String(item.size)}
+                                        >
+                                          EU {size}{stock > 0 ? ` (${stock} sp)` : " (Hết hàng)"}
+                                        </option>
+                                      );
+                                    })}
+                                  </select>
+                                </>
+                              ) : (
+                                <>Size <span className="mono">EU {item.size}</span></>
+                              )}
                             </div>
-                          )}
+                          ) : null}
                           <div className="c-price">{formatCurrency(item.price)}</div>
                           <div className="q-row">
                             <button

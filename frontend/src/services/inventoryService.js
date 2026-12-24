@@ -10,4 +10,15 @@ export const inventoryService = {
   },
   getTransactions: async () => (await inventoryApi.get("/inventory-transactions")).data,
   createTransaction: async (data) => (await inventoryApi.post("/inventory-transactions", data)).data,
+  getSuppliers: async () => (await inventoryApi.get("/suppliers")).data,
+  createSupplier: async (data) => (await inventoryApi.post("/suppliers", data)).data,
+  updateSupplier: async (id, data) => (await inventoryApi.put(`/suppliers/${id}`, data)).data,
+  removeSupplier: async (id) => {
+    await inventoryApi.delete(`/suppliers/${id}`);
+  },
+  getImportReceipts: async () => (await inventoryApi.get("/import-receipts")).data,
+  createImportReceipt: async (data) => (await inventoryApi.post("/import-receipts", data)).data,
+  removeImportReceipt: async (id) => {
+    await inventoryApi.delete(`/import-receipts/${id}`);
+  },
 };

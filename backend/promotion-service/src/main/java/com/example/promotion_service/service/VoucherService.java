@@ -28,7 +28,11 @@ public class VoucherService {
         return new VoucherResponse(
                 v.getId(), v.getCode(), v.getDiscountType(), v.getDiscountValue(),
                 v.getMinOrderAmount(), v.getUsageLimit(), v.getUsedCount(),
-                v.getActive(), v.getStartDate(), v.getEndDate()
+                v.getActive(), v.getStartDate(), v.getEndDate(),
+                v.getScope() != null && !v.getScope().isBlank() ? v.getScope() : "GLOBAL",
+                v.getTargetProductIds(),
+                v.getTargetUserId(),
+                v.getDescription()
         );
     }
 
@@ -120,5 +124,16 @@ public class VoucherService {
         v.setActive(request.active() != null ? request.active() : true);
         v.setStartDate(request.startDate() != null ? request.startDate() : now.minusDays(1));
         v.setEndDate(request.endDate() != null ? request.endDate() : now.plusMonths(3));
+        String scope = (request.scope() != null && !request.scope().isBlank())
+                ? request.scope().trim().toUpperCase()
+                : "GLOBAL";
+        v.setScope("SPECIFIC".equals(scope) ? "SPECIFIC" : "GLOBAL");
+        v.setTargetProductIds(
+                "SPECIFIC".equals(v.getScope()) && request.targetProductIds() != null && !request.targetProductIds().isBlank()
+                        ? request.targetProductIds().trim()
+                        : null
+        );
+        v.setTargetUserId("SPECIFIC".equals(v.getScope()) ? request.targetUserId() : null);
+        v.setDescription(request.description() != null && !request.description().isBlank() ? request.description().trim() : null);
     }
 }

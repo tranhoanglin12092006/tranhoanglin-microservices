@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { clearVariantsCache } from "../../utils/variantsCache";
 import ProductCard from "../../components/ProductCard";
 import Cart from "../../components/Cart";
 import VeloxIcon from "../../components/velox/VeloxIcons";
@@ -99,24 +100,18 @@ export default function ProductListPage({
     try {
       const backendCart = await cartService.getOrCreateCart(currentUser.id);
       if (backendCart?.id) {
-        setBackendCartId(backendCart.id);
-        setSyncStatus("synced");
-        const hydrated = (backendCart.cartItems || [])
-          .map((ci) => {
-            const p = loadedProducts.find((item) => Number(item.id) === Number(ci.productId));
-            if (!p) return null;
-            return {
-              ...p,
-              cartItemId: ci.id,
-              quantity: Number(ci.quantity) || 1,
-            };
-          })
-          .filter(Boolean);
-        setSyncedItems(hydrated);
-        // Chỉ đồng bộ lên giỏ hàng chung nếu backend thực sự có món (tránh ghi đè giỏ đã thêm từ trang chủ thành 0)
-        if (hydrated.length > 0 && selectedProducts.length === 0 && onReplaceCart) {
-          onReplaceCart(hydrated);
-        }
+        // The shared client cart is authoritative. Do not hydrate old cart_items
+        // from Order Service into a newly empty cart.
+        const backendItems = Array.isArray(backendCart.cartItems) ? backendCart.cartItems : [];
+        const synced = selectedProducts.map((item) => {
+          const backendItem = backendItems.find(
+            (ci) => Number(ci.productId) === Number(item.id)
+          );
+          return backendItem ? { ...item, cartItemId: backendItem.id } : item;
+        });
+        setBackendCartId(selectedProducts.length > 0 ? backendCart.id : null);
+        setSyncStatus(selectedProducts.length > 0 ? "synced" : "local");
+        setSyncedItems(synced);
       }
     } catch {
       setSyncStatus("local");
@@ -244,6 +239,7 @@ export default function ProductListPage({
       items: activeCartItems.map((product) => ({
         productId: product.id,
         quantity: Number(product.quantity),
+        size: product.size != null && String(product.size).trim() !== "" ? String(product.size).trim() : undefined,
       })),
     };
 
@@ -260,6 +256,7 @@ export default function ProductListPage({
         setSyncedItems([]);
       }
       onClearCart();
+      clearVariantsCache();
       navigate("/order-success", { state: { order: result } });
     } catch (error) {
       setOrderError(

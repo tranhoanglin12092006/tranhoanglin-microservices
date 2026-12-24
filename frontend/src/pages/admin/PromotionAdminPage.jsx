@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { promotionService } from "../../services/promotionService";
+import { productService } from "../../services/productService";
 import { formatCurrency } from "../../components/ProductCard";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 import PaginationBar from "../../components/PaginationBar";
@@ -11,10 +12,15 @@ const EMPTY_FORM = {
   minOrderAmount: "0",
   usageLimit: "100",
   active: true,
+  scope: "GLOBAL", // GLOBAL (giảm chung) | SPECIFIC (giảm riêng)
+  targetProductIds: "",
+  targetUserId: "",
+  description: "",
 };
 
 export default function PromotionAdminPage() {
   const [vouchers, setVouchers] = useState([]);
+  const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -24,17 +30,20 @@ export default function PromotionAdminPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [keyword, setKeyword] = useState("");
   const [filterType, setFilterType] = useState("");
+  const [filterScope, setFilterScope] = useState("");
   const [page, setPage] = useState(0);
   const pageSize = 10;
 
   const filteredVouchers = useMemo(() => {
     const q = keyword.trim().toLowerCase();
     return vouchers.filter((v) => {
-      const matchKey = !q || (v.code || "").toLowerCase().includes(q);
+      const matchKey = !q || (v.code || "").toLowerCase().includes(q) || (v.description || "").toLowerCase().includes(q);
       const matchType = !filterType || v.discountType === filterType;
-      return matchKey && matchType;
+      const scope = v.scope || "GLOBAL";
+      const matchScope = !filterScope || scope === filterScope;
+      return matchKey && matchType && matchScope;
     });
-  }, [vouchers, keyword, filterType]);
+  }, [vouchers, keyword, filterType, filterScope]);
 
   const totalPages = Math.ceil(filteredVouchers.length / pageSize);
   const pagedVouchers = useMemo(
@@ -44,7 +53,7 @@ export default function PromotionAdminPage() {
 
   useEffect(() => {
     setPage(0);
-  }, [keyword, filterType]);
+  }, [keyword, filterType, filterScope]);
 
   useEffect(() => {
     if (!modalOpen) return undefined;
@@ -59,8 +68,12 @@ export default function PromotionAdminPage() {
     try {
       setLoading(true);
       setError("");
-      const data = await promotionService.getAll();
+      const [data, prodData] = await Promise.all([
+        promotionService.getAll(),
+        productService.getAll().catch(() => []),
+      ]);
       setVouchers(Array.isArray(data) ? data : []);
+      setProducts(Array.isArray(prodData) ? prodData : []);
     } catch (err) {
       setError(extractErrorMessage(err, "Không thể tải danh sách Voucher (Port 8087)."));
     } finally {
@@ -98,6 +111,10 @@ export default function PromotionAdminPage() {
       minOrderAmount: v.minOrderAmount ?? "0",
       usageLimit: v.usageLimit ?? "100",
       active: v.active ?? true,
+      scope: v.scope || "GLOBAL",
+      targetProductIds: v.targetProductIds || "",
+      targetUserId: v.targetUserId ?? "",
+      description: v.description || "",
     });
     setError("");
     setSuccess("");
@@ -113,6 +130,10 @@ export default function PromotionAdminPage() {
       minOrderAmount: form.minOrderAmount === "" ? null : Number(form.minOrderAmount),
       usageLimit: form.usageLimit === "" ? null : Number(form.usageLimit),
       active: form.active,
+      scope: form.scope || "GLOBAL",
+      targetProductIds: form.scope === "SPECIFIC" ? (form.targetProductIds || "").trim() || null : null,
+      targetUserId: form.scope === "SPECIFIC" && form.targetUserId !== "" ? Number(form.targetUserId) : null,
+      description: (form.description || "").trim() || null,
     };
 
     try {
@@ -184,6 +205,11 @@ export default function PromotionAdminPage() {
             <option value="PERCENT">Phần trăm (%)</option>
             <option value="FIXED">Số tiền cố định</option>
           </select>
+          <select value={filterScope} onChange={(e) => setFilterScope(e.target.value)}>
+            <option value="">Tất cả phạm vi</option>
+            <option value="GLOBAL">Giảm chung</option>
+            <option value="SPECIFIC">Giảm riêng</option>
+          </select>
         </div>
 
         {loading ? (
@@ -207,6 +233,7 @@ export default function PromotionAdminPage() {
                 <thead>
                   <tr>
                     <th>Mã Voucher</th>
+                    <th>Phạm vi</th>
                     <th>Loại</th>
                     <th className="num-col">Mức giảm</th>
                     <th className="num-col">Đơn tối thiểu</th>
@@ -219,7 +246,31 @@ export default function PromotionAdminPage() {
                   {pagedVouchers.map((v) => (
                     <tr key={v.id}>
                       <td className="mono-cell" style={{ fontWeight: 600, color: "var(--ad-ink)" }}>
-                        {v.code}
+                        <div>{v.code}</div>
+                        {v.description && (
+                          <div style={{ fontSize: 11, fontWeight: 400, color: "var(--ad-muted)", fontFamily: "inherit" }}>
+                            {v.description}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <span
+                          className="ad-tag-pill"
+                          style={
+                            v.scope === "SPECIFIC"
+                              ? { background: "#fef3c7", color: "#92400e", borderColor: "#fde68a" }
+                              : { background: "#e0f2fe", color: "#0369a1", borderColor: "#bae6fd" }
+                          }
+                        >
+                          {v.scope === "SPECIFIC" ? "Giảm riêng" : "Giảm chung"}
+                        </span>
+                        {v.scope === "SPECIFIC" && (v.targetProductIds || v.targetUserId) && (
+                          <div style={{ fontSize: 10.5, color: "var(--ad-muted)", marginTop: 2 }}>
+                            {v.targetProductIds ? `SP: ${v.targetProductIds}` : ""}
+                            {v.targetProductIds && v.targetUserId ? " · " : ""}
+                            {v.targetUserId ? `User #${v.targetUserId}` : ""}
+                          </div>
+                        )}
                       </td>
                       <td><span className="ad-tag-pill">{v.discountType}</span></td>
                       <td className="num-col mono-cell" style={{ fontWeight: 500, color: "var(--ad-ink)" }}>
@@ -331,6 +382,111 @@ export default function PromotionAdminPage() {
                   />
                 </div>
               </div>
+              <div className="form-group">
+                <label>Phạm vi áp dụng</label>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                  {[
+                    { value: "GLOBAL", title: "Giảm chung", desc: "Toàn bộ sản phẩm & đơn hàng" },
+                    { value: "SPECIFIC", title: "Giảm riêng", desc: "Theo sản phẩm / khách hàng" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setForm((p) => ({ ...p, scope: opt.value }))}
+                      style={{
+                        textAlign: "left",
+                        padding: "9px 12px",
+                        borderRadius: 10,
+                        border: form.scope === opt.value ? "1.5px solid #111111" : "1px solid var(--ad-line-strong)",
+                        background: form.scope === opt.value ? "#111111" : "#ffffff",
+                        color: form.scope === opt.value ? "#ffffff" : "var(--ad-ink)",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, fontSize: 12.5 }}>{opt.title}</div>
+                      <div style={{ fontSize: 11, opacity: 0.78 }}>{opt.desc}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {form.scope === "SPECIFIC" && (
+                <div
+                  style={{
+                    padding: "10px 12px",
+                    borderRadius: 10,
+                    border: "1px solid #fde68a",
+                    background: "#fffbeb",
+                    display: "grid",
+                    gap: 10,
+                  }}
+                >
+                  <div className="form-group">
+                    <label>Mã sản phẩm áp dụng (chọn nhanh hoặc nhập ID cách dấu phẩy)</label>
+                    <input
+                      type="text"
+                      value={form.targetProductIds}
+                      onChange={(e) => setForm((p) => ({ ...p, targetProductIds: e.target.value }))}
+                      placeholder="VD: 32,33,34"
+                    />
+                    {products.length > 0 && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6, maxHeight: 84, overflowY: "auto" }}>
+                        {products.slice(0, 12).map((prod) => {
+                          const ids = String(form.targetProductIds || "")
+                            .split(",")
+                            .map((x) => x.trim())
+                            .filter(Boolean);
+                          const selected = ids.includes(String(prod.id));
+                          return (
+                            <button
+                              key={prod.id}
+                              type="button"
+                              onClick={() => {
+                                const next = selected
+                                  ? ids.filter((x) => x !== String(prod.id))
+                                  : [...ids, String(prod.id)];
+                                setForm((p) => ({ ...p, targetProductIds: next.join(",") }));
+                              }}
+                              style={{
+                                fontSize: 11,
+                                padding: "2px 8px",
+                                borderRadius: 999,
+                                border: selected ? "1px solid #92400e" : "1px solid #d4d4d8",
+                                background: selected ? "#92400e" : "#ffffff",
+                                color: selected ? "#ffffff" : "#374151",
+                                cursor: "pointer",
+                              }}
+                            >
+                              #{prod.id} {prod.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  <div className="form-group">
+                    <label>Áp dụng riêng cho User ID (tùy chọn)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={form.targetUserId}
+                      onChange={(e) => setForm((p) => ({ ...p, targetUserId: e.target.value }))}
+                      placeholder="Bỏ trống nếu mọi khách đều dùng được"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="form-group">
+                <label>Mô tả ngắn (tùy chọn)</label>
+                <input
+                  type="text"
+                  value={form.description}
+                  onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+                  placeholder="VD: Giảm riêng dòng Nike Pegasus mới ra mắt"
+                />
+              </div>
+
               <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12.5, cursor: "pointer" }}>
                 <input
                   type="checkbox"

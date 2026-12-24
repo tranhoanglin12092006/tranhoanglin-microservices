@@ -32,7 +32,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 || "GET".equalsIgnoreCase(m)
                 || ("POST".equalsIgnoreCase(m) && p.equals("/api/contacts"))
                 || ("POST".equalsIgnoreCase(m) && p.matches("^/api/products/\\d+/reviews$"))
-                || ("PATCH".equalsIgnoreCase(m) && p.matches("^/api/products/\\d+/quantity$"));
+                || ("PATCH".equalsIgnoreCase(m) && p.matches("^/api/products/\\d+/quantity$"))
+                || ("PATCH".equalsIgnoreCase(m) && p.matches("^/api/products/\\d+/variants/stock$"));
 
         if (isPublic || !p.startsWith("/api/")) {
             chain.doFilter(req, res);

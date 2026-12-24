@@ -25,4 +25,16 @@ public class ProductClient {
                 .retrieve()
                 .body(ProductResponse.class);
     }
+
+    public void adjustVariantStock(Long productId, String size, int delta) {
+        if (size == null || size.isBlank() || delta == 0) return;
+        restClient.patch()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/products/{id}/variants/stock")
+                        .queryParam("size", size.trim())
+                        .queryParam("delta", delta)
+                        .build(productId))
+                .retrieve()
+                .toBodilessEntity();
+    }
 }

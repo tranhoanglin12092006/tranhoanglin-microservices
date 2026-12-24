@@ -20,6 +20,7 @@ public record OrderResponse(
             Long productId,
             String productName,
             Integer quantity,
-            BigDecimal unitPrice
+            BigDecimal unitPrice,
+            String size
     ) {}
 }

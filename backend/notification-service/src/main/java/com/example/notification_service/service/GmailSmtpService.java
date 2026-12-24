@@ -2,6 +2,8 @@ package com.example.notification_service.service;
 
 import com.example.notification_service.config.MailConfig;
 import com.example.notification_service.dto.OrderNotificationEvent;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -30,8 +32,10 @@ public class GmailSmtpService {
     private static final Logger log = LoggerFactory.getLogger(GmailSmtpService.class);
 
     private final MailConfig config;
+    private final JsonMapper objectMapper;
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
+            .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "velox-email-sender");
@@ -39,11 +43,12 @@ public class GmailSmtpService {
         return t;
     });
 
-    public GmailSmtpService(MailConfig config) {
+    public GmailSmtpService(MailConfig config, JsonMapper objectMapper) {
         this.config = config;
+        this.objectMapper = objectMapper;
     }
 
-    private record OrderItemInfo(Long productId, String productName, int quantity, String unitPrice) {}
+    private record OrderItemInfo(Long productId, String productName, int quantity, String unitPrice, String size) {}
     private record InlineImage(String cid, String mimeType, String base64Data) {}
     private record EmailPayload(String htmlBody, List<InlineImage> inlineImages) {}
 
@@ -333,13 +338,76 @@ public class GmailSmtpService {
                 return unescaped;
             }
             String nestedUrl = extractJsonString(unescaped, "url");
-            if (nestedUrl != null && !nestedUrl.isBlank()) {
-                return nestedUrl.replace("\\/", "/").trim();
+            String imageType = extractJsonString(unescaped, "type");
+            if ("direct".equalsIgnoreCase(imageType) && nestedUrl != null && !nestedUrl.isBlank()) {
+                return normalizeProductImageUrl(nestedUrl.replace("\\/", "/").trim());
             }
         } catch (Exception ex) {
             log.warn("Không lấy được ảnh sản phẩm #{}: {}", productId, ex.getMessage());
         }
         return null;
+    }
+
+    private String fetchProductGalleryImage(Long productId) {
+        if (productId == null || productId <= 0) return null;
+        try {
+            String url = config.getProductServiceUrl().replaceAll("/+$", "") + "/api/product-images";
+            HttpRequest req = HttpRequest.newBuilder().uri(URI.create(url)).timeout(Duration.ofSeconds(5)).GET().build();
+            HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (res.statusCode() != 200) return null;
+
+            JsonNode images = objectMapper.readTree(res.body());
+            if (!images.isArray()) return null;
+            for (JsonNode image : images) {
+                if (image.path("productId").asLong(-1) == productId) {
+                    String imageUrl = image.path("imageUrl").asText("").trim();
+                    if (!imageUrl.isBlank()) return normalizeProductImageUrl(imageUrl);
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("KhÃ´ng láº¥y Ä‘Æ°á»£c áº£nh gallery sáº£n pháº©m #{}: {}", productId, ex.getMessage());
+        }
+        return null;
+    }
+
+    private String normalizeProductImageUrl(String imageUrl) {
+        if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://") || imageUrl.startsWith("data:image/")) {
+            return imageUrl;
+        }
+        String baseUrl = config.getProductServiceUrl().replaceAll("/+$", "");
+        return imageUrl.startsWith("/") ? baseUrl + imageUrl : baseUrl + "/" + imageUrl;
+    }
+
+    private InlineImage loadInlineImage(String imageUrl, String cid) {
+        if (imageUrl == null || imageUrl.isBlank()) return null;
+        try {
+            if (imageUrl.startsWith("data:image/")) {
+                int comma = imageUrl.indexOf(',');
+                int semicolon = imageUrl.indexOf(';');
+                if (comma < 0 || semicolon < 0) return null;
+                String mimeType = imageUrl.substring(5, semicolon);
+                String payload = imageUrl.substring(comma + 1);
+                byte[] bytes = imageUrl.substring(0, comma).contains(";base64")
+                        ? Base64.getDecoder().decode(payload)
+                        : java.net.URLDecoder.decode(payload, StandardCharsets.UTF_8).getBytes(StandardCharsets.UTF_8);
+                return new InlineImage(cid, mimeType, Base64.getEncoder().encodeToString(bytes));
+            }
+
+            if (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://")) return null;
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(imageUrl))
+                    .timeout(Duration.ofSeconds(8))
+                    .GET()
+                    .build();
+            HttpResponse<byte[]> res = httpClient.send(req, HttpResponse.BodyHandlers.ofByteArray());
+            if (res.statusCode() != 200 || res.body().length == 0) return null;
+            String mimeType = res.headers().firstValue("Content-Type").orElse("image/jpeg").split(";")[0].trim();
+            if (!mimeType.startsWith("image/")) return null;
+            return new InlineImage(cid, mimeType, Base64.getEncoder().encodeToString(res.body()));
+        } catch (Exception ex) {
+            log.warn("KhÃ´ng nhÃºng Ä‘Æ°á»£c áº£nh email {}: {}", cid, ex.getMessage());
+            return null;
+        }
     }
 
     private EmailPayload buildOrderEmail(OrderNotificationEvent event, String orderJson) {
@@ -418,24 +486,17 @@ public class GmailSmtpService {
         for (int i = 0; i < items.size(); i++) {
             OrderItemInfo item = items.get(i);
             String imgSrc = fetchProductImage(item.productId());
+            if (imgSrc == null) imgSrc = fetchProductGalleryImage(item.productId());
             String imgHtml;
-
-            if (imgSrc != null && (imgSrc.startsWith("http://") || imgSrc.startsWith("https://"))) {
+            String cid = "prod-" + item.productId() + "-" + i;
+            InlineImage inlineImage = loadInlineImage(imgSrc, cid);
+            if (inlineImage != null) {
+                inlineImages.add(inlineImage);
+                imgHtml = "<img src=\"cid:" + cid + "\" alt=\"" + escapeHtml(item.productName())
+                        + "\" width=\"60\" height=\"60\" style=\"display:block;width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb;background:#f9fafb;\" />";
+            } else if (imgSrc != null && (imgSrc.startsWith("http://") || imgSrc.startsWith("https://"))) {
                 imgHtml = "<img src=\"" + escapeHtml(imgSrc) + "\" alt=\"" + escapeHtml(item.productName())
                         + "\" width=\"60\" height=\"60\" style=\"display:block;width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb;background:#f9fafb;\" />";
-            } else if (imgSrc != null && imgSrc.startsWith("data:image/")) {
-                int commaIdx = imgSrc.indexOf(',');
-                int semiIdx = imgSrc.indexOf(';');
-                if (commaIdx > 0 && semiIdx > 5) {
-                    String mimeType = imgSrc.substring(5, semiIdx);
-                    String base64 = imgSrc.substring(commaIdx + 1);
-                    String cid = "prod-" + item.productId() + "-" + i;
-                    inlineImages.add(new InlineImage(cid, mimeType, base64));
-                    imgHtml = "<img src=\"cid:" + cid + "\" alt=\"" + escapeHtml(item.productName())
-                            + "\" width=\"60\" height=\"60\" style=\"display:block;width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb;background:#f9fafb;\" />";
-                } else {
-                    imgHtml = placeholderImgHtml(item.productName());
-                }
             } else {
                 imgHtml = placeholderImgHtml(item.productName());
             }
@@ -450,6 +511,7 @@ public class GmailSmtpService {
                 .append("</td>")
                 .append("<td style=\"padding:12px 10px;vertical-align:middle;").append(borderBottom).append("\">")
                 .append("<div style=\"font-weight:600;font-size:14px;color:#111827;\">").append(escapeHtml(item.productName())).append("</div>")
+                .append(item.size() == null || item.size().isBlank() ? "" : "<div style=\"font-size:12px;color:#374151;margin-top:3px;\">Size: EU " + escapeHtml(item.size()) + "</div>")
                 .append("<div style=\"font-size:12px;color:#6b7280;margin-top:3px;\">SL: ").append(item.quantity())
                 .append(" &times; ").append(formatCurrency(item.unitPrice())).append("</div>")
                 .append("</td>")
@@ -474,36 +536,26 @@ public class GmailSmtpService {
 
     private List<OrderItemInfo> parseOrderItems(String orderJson) {
         List<OrderItemInfo> list = new ArrayList<>();
-        int itemsKey = orderJson.indexOf("\"items\"");
-        if (itemsKey < 0) return list;
-        int arrStart = orderJson.indexOf('[', itemsKey);
-        if (arrStart < 0) return list;
-
-        int depth = 0;
-        int objStart = -1;
-        for (int i = arrStart + 1; i < orderJson.length(); i++) {
-            char c = orderJson.charAt(i);
-            if (c == '{') {
-                if (depth == 0) objStart = i;
-                depth++;
-            } else if (c == '}') {
-                depth--;
-                if (depth == 0 && objStart >= 0) {
-                    String obj = orderJson.substring(objStart, i + 1);
-                    String pidStr = extractJsonNumber(obj, "productId");
-                    Long pid = null;
-                    try { if (!pidStr.isBlank()) pid = Long.parseLong(pidStr); } catch (NumberFormatException ignored) {}
-                    String pname = extractJsonString(obj, "productName");
-                    String qtyStr = extractJsonNumber(obj, "quantity");
-                    int qty = 1;
-                    try { if (!qtyStr.isBlank()) qty = Integer.parseInt(qtyStr); } catch (NumberFormatException ignored) {}
-                    String unitPrice = extractJsonNumber(obj, "unitPrice");
-                    list.add(new OrderItemInfo(pid, pname.isBlank() ? "Sản phẩm #" + pid : pname, qty, unitPrice));
-                    objStart = -1;
-                }
-            } else if (c == ']' && depth == 0) {
-                break;
+        try {
+            JsonNode items = objectMapper.readTree(orderJson).path("items");
+            if (!items.isArray()) return list;
+            for (JsonNode item : items) {
+                long productIdValue = item.path("productId").asLong(-1);
+                Long productId = productIdValue > 0 ? productIdValue : null;
+                String productName = item.path("productName").asText("");
+                int quantity = item.path("quantity").asInt(1);
+                String unitPrice = item.path("unitPrice").asText("");
+                String size = item.path("size").asText("").trim();
+                list.add(new OrderItemInfo(
+                        productId,
+                        productName.isBlank() ? "Sản phẩm #" + productId : productName,
+                        quantity,
+                        unitPrice,
+                        size
+                ));
             }
+        } catch (Exception ex) {
+            log.warn("KhÃ´ng Ä‘á»c Ä‘Æ°á»£c danh sÃ¡ch sáº£n pháº©m trong Ä‘Æ¡n hÃ ng: {}", ex.getMessage());
         }
         return list;
     }

@@ -491,7 +491,7 @@ export const SHOES = SHOP_CONFIG.shoes.map((s) => {
 
 export const BOX_AR = Math.max(...SHOES.map((s) => s.ar));
 
-export const EU_SIZES = ["36", "37", "38", "39", "40", "41", "42", "43", "44", "45"];
+export const EU_SIZES = ["38", "39", "40", "41", "42", "43", "44"];
 export const QUICK_SIZES = ["39", "40", "41", "42", "43"];
 
 export const ANATOMY_DATA = [

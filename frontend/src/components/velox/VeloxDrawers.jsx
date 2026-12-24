@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import VeloxIcon from "./VeloxIcons";
 import VeloxFitImg from "./VeloxFitImg";
-import { ADDONS, EU_SIZES, SHOP_CONFIG, SHOES, fmtVnd } from "../../data/veloxData";
+import { EU_SIZES, SHOP_CONFIG, SHOES, fmtVnd } from "../../data/veloxData";
 import { promotionService } from "../../services/promotionService";
+import { fetchVariantsMap } from "../../utils/variantsCache";
 
 export default function VeloxDrawers({
   catalog = SHOES,
   activePanel,
   cart,
   cartAddons,
+  addons = [],
   wishedSet,
   promoCodeApplied,
   cartSub,
@@ -28,6 +30,7 @@ export default function VeloxDrawers({
 }) {
   const [promoInput, setPromoInput] = useState(promoCodeApplied || "");
   const [vouchers, setVouchers] = useState([]);
+  const [variantsMap, setVariantsMap] = useState({});
 
   useEffect(() => {
     if (activePanel !== "cartDrawer") return;
@@ -39,12 +42,15 @@ export default function VeloxDrawers({
         }
       })
       .catch(() => {});
+    fetchVariantsMap()
+      .then((map) => setVariantsMap(map || {}))
+      .catch(() => {});
   }, [activePanel]);
 
   const cartCount = cart.reduce((s, it) => s + it.qty, 0) + cartAddons.length;
   const rem = Math.max(0, SHOP_CONFIG.freeShipThreshold - cartTotal);
   const shipPct = Math.min(100, (cartTotal / SHOP_CONFIG.freeShipThreshold) * 100);
-  const availableAddons = ADDONS.filter((a) => !cartAddons.includes(a.id));
+  const availableAddons = addons.filter((a) => !cartAddons.some((id) => Number(id) === Number(a.id)));
 
   const handleApply = (code) => {
     setPromoInput(code);
@@ -88,6 +94,18 @@ export default function VeloxDrawers({
               {cart.map((it, pos) => {
                 const s = catalog[it.idx] || catalog.find((x) => x.productId === it.productId) || SHOES[it.idx % SHOES.length];
                 if (!s) return null;
+                const pid = Number(s.productId ?? it.productId);
+                const realVariants = pid && Array.isArray(variantsMap[pid]) && variantsMap[pid].length > 0
+                  ? variantsMap[pid]
+                  : null;
+                const sizeOptions = realVariants
+                  ? realVariants.map((v) => ({
+                      size: String(v.size),
+                      stock: Number(v.stockQuantity ?? 0),
+                    }))
+                  : pid
+                    ? [{ size: String(it.size ?? ""), stock: null }].filter((opt) => opt.size)
+                    : EU_SIZES.map((sz) => ({ size: sz, stock: null }));
                 return (
                   <div key={`${it.idx}-${it.size}-${pos}`} className="cart-item">
                     <div className="c-thumb">
@@ -103,11 +121,17 @@ export default function VeloxDrawers({
                           className="size-sel"
                           aria-label="Đổi size"
                           value={it.size}
+                          disabled={Boolean(pid && !realVariants)}
                           onChange={(e) => onChangeItemSize(pos, e.target.value)}
                         >
-                          {EU_SIZES.map((sz) => (
-                            <option key={sz} value={sz}>
-                              EU {sz}
+                          {sizeOptions.map((opt) => (
+                            <option
+                              key={opt.size}
+                              value={opt.size}
+                              disabled={opt.stock !== null && opt.stock <= 0 && String(it.size) !== opt.size}
+                            >
+                              EU {opt.size}
+                              {opt.stock !== null ? (opt.stock > 0 ? ` (${opt.stock} sp)` : " (Hết hàng)") : ""}
                             </option>
                           ))}
                         </select>
@@ -147,7 +171,7 @@ export default function VeloxDrawers({
               })}
 
               {cartAddons.map((id) => {
-                const a = ADDONS.find((x) => x.id === id);
+                const a = addons.find((x) => Number(x.id) === Number(id));
                 if (!a) return null;
                 return (
                   <div key={id} className="cart-item">
