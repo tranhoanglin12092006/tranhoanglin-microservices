@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { orderService } from "../../services/orderService";
+import { paymentService } from "../../services/paymentService";
+import { shippingService } from "../../services/shippingService";
 import { formatCurrency } from "../../components/ProductCard";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 
@@ -48,6 +50,240 @@ export default function OrderAdminPage() {
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
+  const [ghnPushingId, setGhnPushingId] = useState(null);
+  const [ghnCodes, setGhnCodes] = useState({});
+  const [goshipPushingId, setGoshipPushingId] = useState(null);
+  const [goshipCodes, setGoshipCodes] = useState({});
+  const [syncingId, setSyncingId] = useState(null);
+  const [bulkSyncing, setBulkSyncing] = useState(false);
+  const [carrierCancelling, setCarrierCancelling] = useState(false);
+  const [carrierStatuses, setCarrierStatuses] = useState({});
+
+  async function handleCancelCarrier(order, carrier) {
+    if (!order || carrierCancelling) return;
+    const label = carrier === "GOSHIP" ? "Goship" : "GHN";
+    const ok = window.confirm(
+      `Hủy riêng vận đơn ${label} của đơn #${order.id}?\n(Đơn hàng nội bộ sẽ được giữ nguyên để bạn đẩy sang hãng khác nếu muốn.)`
+    );
+    if (!ok) return;
+    try {
+      setCarrierCancelling(true);
+      setError("");
+      setSuccess("");
+      const res = await shippingService.cancelCarrierShipment({ orderId: order.id, carrier });
+      if (res?.ok) {
+        if (carrier === "GHN") {
+          setGhnCodes((prev) => {
+            const next = { ...prev };
+            delete next[order.id];
+            return next;
+          });
+        } else {
+          setGoshipCodes((prev) => {
+            const next = { ...prev };
+            delete next[order.id];
+            return next;
+          });
+        }
+        setSuccess(res.message || `Đã hủy vận đơn ${label} cho đơn #${order.id}.`);
+        setSelectedOrder((prev) =>
+          prev && prev.id === order.id
+            ? {
+                ...prev,
+                ghnOrderCode: carrier === "GHN" ? null : prev.ghnOrderCode,
+                goshipOrderCode: carrier === "GOSHIP" ? null : prev.goshipOrderCode,
+              }
+            : prev
+        );
+        await loadOrders(page);
+      } else {
+        setError(res?.message || `${label} từ chối hủy vận đơn này.`);
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, `Không thể hủy vận đơn ${label}.`));
+    } finally {
+      setCarrierCancelling(false);
+    }
+  }
+  const [modalTracking, setModalTracking] = useState({ loading: false, carrier: "", data: null, error: "" });
+
+  async function handleSyncStatus(order) {
+    if (!order || syncingId === order.id) return;
+    try {
+      setSyncingId(order.id);
+      setError("");
+      setSuccess("");
+      const res = await shippingService.syncOrderShippingStatus(order.id);
+      if (res?.ok) {
+        if (res.carrierStatus) {
+          setCarrierStatuses((prev) => ({
+            ...prev,
+            [order.id]: { carrier: res.carrier, status: res.carrierStatus },
+          }));
+        }
+        setSuccess(res.message || `Đã đồng bộ trạng thái đơn #${order.id}.`);
+        await loadOrders(page);
+      } else {
+        const msg = String(res?.message || "");
+        setError(
+          msg.toLowerCase().includes("<html") || msg.toLowerCase().includes("<!doctype")
+            ? "Goship Sandbox trả về lỗi máy chủ. Vui lòng thử lại sau."
+            : msg || `Không thể đồng bộ trạng thái đơn #${order.id}.`
+        );
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, "Không thể đồng bộ trạng thái vận đơn."));
+    } finally {
+      setSyncingId(null);
+    }
+  }
+
+  async function handleSyncAll() {
+    if (bulkSyncing) return;
+    try {
+      setBulkSyncing(true);
+      setError("");
+      setSuccess("");
+      const res = await shippingService.syncAllShippingStatuses();
+      if (Array.isArray(res?.results)) {
+        setCarrierStatuses((prev) => {
+          const next = { ...prev };
+          res.results.forEach((r) => {
+            if (r?.orderId && r?.carrierStatus) {
+              next[r.orderId] = { carrier: r.carrier, status: r.carrierStatus };
+            }
+          });
+          return next;
+        });
+      }
+      setSuccess(res?.message || "Đã đồng bộ tất cả đơn vận chuyển đang mở.");
+      await loadOrders(page);
+    } catch (err) {
+      setError(extractErrorMessage(err, "Không thể đồng bộ hàng loạt."));
+    } finally {
+      setBulkSyncing(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!selectedOrder) {
+      setModalTracking({ loading: false, carrier: "", data: null, error: "" });
+      return;
+    }
+    const gCode = ghnCodes[selectedOrder.id] || selectedOrder.ghnOrderCode;
+    const gsCode = goshipCodes[selectedOrder.id] || selectedOrder.goshipOrderCode;
+    if (!gCode && !gsCode) {
+      setModalTracking({ loading: false, carrier: "", data: null, error: "" });
+      return;
+    }
+    let cancelled = false;
+    setModalTracking({ loading: true, carrier: gCode ? "GHN" : "GOSHIP", data: null, error: "" });
+    const req = gsCode
+      ? shippingService.getGoshipTracking(gsCode)
+      : shippingService.getGhnTracking(gCode);
+    req
+      .then((res) => {
+        if (cancelled) return;
+        const d = gsCode
+          ? (Array.isArray(res?.data) ? res.data[0] : res?.data)
+          : res?.data;
+        if (res?.ok && d) {
+          setModalTracking({ loading: false, carrier: gsCode ? "GOSHIP" : "GHN", data: d, error: "" });
+        } else {
+          setModalTracking({
+            loading: false,
+            carrier: gsCode ? "GOSHIP" : "GHN",
+            data: null,
+            error: res?.message || "Không lấy được hành trình từ hãng vận chuyển.",
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setModalTracking({ loading: false, carrier: gsCode ? "GOSHIP" : "GHN", data: null, error: "Lỗi kết nối hãng vận chuyển." });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedOrder]);
+
+  async function handlePushGoship(order) {
+    if (!order || goshipPushingId === order.id) return;
+    try {
+      setGoshipPushingId(order.id);
+      setError("");
+      setSuccess("");
+      const res = await shippingService.createGoshipShipment({ orderId: order.id });
+      const rawTrack = String(res?.tracking_number || res?.data?.tracking_number || "").trim();
+      const validTrack = rawTrack && rawTrack.toUpperCase() !== "NULL" ? rawTrack : "";
+      const code = validTrack || res?.id || res?.data?.id;
+      if (res?.ok && code) {
+        setGoshipCodes((prev) => ({ ...prev, [order.id]: String(code) }));
+        const extra = [
+          res?.carrier ? `Hãng: ${res.carrier}` : "",
+          res?.fee ? `Phí: ${formatCurrency(res.fee)}` : "",
+          res?.resolvedAddress ? `Tuyến: ${res.resolvedAddress}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        setSuccess(
+          `Đã đẩy đơn #${order.id} sang Goship Sandbox thành công! Mã vận đơn: ${code}` +
+            (extra ? ` · ${extra}` : "")
+        );
+      } else {
+        setError(res?.message || "Goship Sandbox từ chối tạo vận đơn. Vui lòng kiểm tra địa chỉ/tuyến.");
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, "Không thể đẩy đơn sang Goship Sandbox."));
+    } finally {
+      setGoshipPushingId(null);
+    }
+  }
+  const [paymentsMap, setPaymentsMap] = useState({});
+
+  useEffect(() => {
+    paymentService
+      .getAll()
+      .then((list) => {
+        if (!Array.isArray(list)) return;
+        const map = {};
+        list.forEach((p) => {
+          const oid = Number(p.orderId);
+          if (!oid) return;
+          const cur = map[oid];
+          if (!cur || String(p.status).toUpperCase() === "PAID") {
+            map[oid] = p;
+          }
+        });
+        setPaymentsMap(map);
+      })
+      .catch(() => {});
+  }, []);
+
+  async function handlePushGhn(order) {
+    if (!order || ghnPushingId === order.id) return;
+    try {
+      setGhnPushingId(order.id);
+      setError("");
+      setSuccess("");
+      const res = await shippingService.createGhnOrder({ orderId: order.id });
+      if (res?.ok && res?.data?.order_code) {
+        const code = res.data.order_code;
+        setGhnCodes((prev) => ({ ...prev, [order.id]: code }));
+        setSuccess(
+          `Đã đẩy đơn #${order.id} sang GHN Sandbox thành công! Mã vận đơn: ${code}` +
+            (res.data.total_fee ? ` · Phí ship: ${formatCurrency(res.data.total_fee)}` : "")
+        );
+      } else {
+        setError(res?.message || "GHN Sandbox từ chối tạo vận đơn. Vui lòng kiểm tra địa chỉ/shop.");
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, "Không thể đẩy đơn sang GHN Sandbox."));
+    } finally {
+      setGhnPushingId(null);
+    }
+  }
 
   async function loadOrders(targetPage = page) {
     try {
@@ -115,6 +351,21 @@ export default function OrderAdminPage() {
     }
   }
 
+  async function handlePrintGhn(orderCode) {
+    if (!orderCode) return;
+    try {
+      setError("");
+      const res = await shippingService.getGhnPrintUrl(orderCode);
+      if (res?.ok && res.printUrl) {
+        window.open(res.printUrl, "_blank", "noopener,noreferrer");
+      } else {
+        setError(res?.message || "Không thể lấy phiếu in vận đơn GHN.");
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, "Không thể mở phiếu in vận đơn GHN."));
+    }
+  }
+
   async function handleDelete(id) {
     if (!window.confirm(`Bạn có chắc muốn xóa đơn hàng #${id}?`)) return;
     try {
@@ -179,6 +430,15 @@ export default function OrderAdminPage() {
           <button type="button" className="btn btn-outline" onClick={handleExportCsv}>
             Xuất CSV (Excel)
           </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            disabled={bulkSyncing}
+            onClick={handleSyncAll}
+            style={{ borderColor: "#6366f1", color: "#4338ca" }}
+          >
+            {bulkSyncing ? "Đang đồng bộ..." : "Đồng bộ tất cả"}
+          </button>
           <button type="button" className="btn btn-outline" onClick={() => loadOrders(page)}>
             Làm mới
           </button>
@@ -233,6 +493,7 @@ export default function OrderAdminPage() {
                     <th>Khách hàng</th>
                     <th>Số điện thoại</th>
                     <th className="num-col">Tổng tiền</th>
+                    <th>Thanh toán</th>
                     <th>Trạng thái</th>
                     <th>Cập nhật</th>
                     <th className="num-col">Thao tác</th>
@@ -246,6 +507,30 @@ export default function OrderAdminPage() {
                       <td className="mono-cell muted-cell">{order.phone || "—"}</td>
                       <td className="num-col" style={{ fontFamily: "var(--ad-mono)", whiteSpace: "nowrap" }}>
                         {formatCurrency(order.totalAmount)}
+                      </td>
+                      <td style={{ whiteSpace: "nowrap", fontSize: 12 }}>
+                        {(() => {
+                          const p = paymentsMap[Number(order.id)];
+                          const code = String(p?.paymentMethodCode || order.paymentMethod || "COD").toUpperCase();
+                          const isPaid = String(p?.status || "").toUpperCase() === "PAID";
+                          return (
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 5,
+                                padding: "2px 8px",
+                                borderRadius: 999,
+                                fontWeight: 600,
+                                background: isPaid ? "#dcfce7" : code === "SEPAY" || code === "VNPAY" ? "#dbeafe" : "#f1f5f9",
+                                color: isPaid ? "#15803d" : code === "SEPAY" || code === "VNPAY" ? "#1d4ed8" : "#475569",
+                              }}
+                            >
+                              {code}
+                              {isPaid ? " · PAID" : ""}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td>
                         <span className={`status-badge status-${order.status}`}>
@@ -290,6 +575,85 @@ export default function OrderAdminPage() {
                       </td>
                       <td className="num-col" style={{ whiteSpace: "nowrap" }}>
                         <div className="table-actions">
+                          {(() => {
+                            const code = ghnCodes[order.id] || order.ghnOrderCode;
+                            return code ? (
+                              <button
+                                type="button"
+                                onClick={() => handlePrintGhn(code)}
+                                title={`In phiếu giao hàng A5 — GHN ${code}`}
+                                className="btn btn-outline btn-sm"
+                                style={{ borderColor: "#16a34a", color: "#15803d" }}
+                              >
+                                In GHN ({code})
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handlePushGhn(order)}
+                                disabled={ghnPushingId === order.id || order.status === "CANCELLED"}
+                                title="Đẩy đơn hàng sang GHN Sandbox"
+                                className="btn btn-outline btn-sm"
+                                style={{ borderColor: "#f97316", color: "#c2410c" }}
+                              >
+                                {ghnPushingId === order.id ? "Đang đẩy..." : "Đẩy GHN"}
+                              </button>
+                            );
+                          })()}
+                          {(() => {
+                            const gCode = goshipCodes[order.id] || order.goshipOrderCode;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => handlePushGoship(order)}
+                                disabled={goshipPushingId === order.id || order.status === "CANCELLED" || Boolean(gCode)}
+                                title={gCode ? `Đã đẩy Goship: ${gCode} (đã lưu DB)` : "Đẩy đơn sang Goship Sandbox"}
+                                className="btn btn-outline btn-sm"
+                                style={{
+                                  borderColor: gCode ? "#059669" : "#0ea5e9",
+                                  color: gCode ? "#047857" : "#0369a1",
+                                }}
+                              >
+                                {goshipPushingId === order.id
+                                  ? "Đang đẩy..."
+                                  : gCode
+                                    ? `Goship: ${gCode}`
+                                    : "Đẩy Goship"}
+                              </button>
+                            );
+                          })()}
+                          {(ghnCodes[order.id] || order.ghnOrderCode || goshipCodes[order.id] || order.goshipOrderCode) && (
+                            <button
+                              type="button"
+                              onClick={() => handleSyncStatus(order)}
+                              disabled={syncingId === order.id}
+                              title={
+                                carrierStatuses[order.id]
+                                  ? `${carrierStatuses[order.id].carrier}: ${carrierStatuses[order.id].status}`
+                                  : "Kéo trạng thái mới nhất từ GHN / Goship về đồng bộ đơn hàng"
+                              }
+                              className="btn btn-outline btn-sm"
+                              style={{ borderColor: "#6366f1", color: "#4338ca" }}
+                            >
+                              {syncingId === order.id ? "Đang đồng bộ..." : "Đồng bộ"}
+                            </button>
+                          )}
+                          {carrierStatuses[order.id]?.status && (
+                            <span
+                              style={{
+                                fontSize: 10.5,
+                                padding: "2px 6px",
+                                borderRadius: 999,
+                                background: "#eef2ff",
+                                color: "#4338ca",
+                                border: "1px solid #c7d2fe",
+                                fontWeight: 500,
+                              }}
+                              title={`Trạng thái live từ ${carrierStatuses[order.id].carrier}`}
+                            >
+                              {carrierStatuses[order.id].status}
+                            </span>
+                          )}
                           <button
                             type="button"
                             onClick={() => setSelectedOrder(order)}
@@ -394,12 +758,94 @@ export default function OrderAdminPage() {
                 </div>
               </div>
 
+              {(ghnCodes[selectedOrder.id] || selectedOrder.ghnOrderCode || goshipCodes[selectedOrder.id] || selectedOrder.goshipOrderCode) && (
+                <div
+                  style={{
+                    padding: "12px 14px",
+                    borderRadius: 9,
+                    background: "#f8fafc",
+                    border: "1px solid #e2e8f0",
+                    fontSize: 12.5,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                    <strong style={{ color: "#0f172a" }}>
+                      Hành trình {modalTracking.carrier === "GOSHIP" ? "Goship" : "GHN"} live
+                    </strong>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        disabled={syncingId === selectedOrder.id}
+                        onClick={() => handleSyncStatus(selectedOrder)}
+                        style={{ borderColor: "#6366f1", color: "#4338ca", fontSize: 11.5 }}
+                      >
+                        {syncingId === selectedOrder.id ? "Đang đồng bộ..." : "Đồng bộ ngay"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        disabled={carrierCancelling}
+                        onClick={() => handleCancelCarrier(selectedOrder, modalTracking.carrier || (selectedOrder.goshipOrderCode ? "GOSHIP" : "GHN"))}
+                        style={{ borderColor: "#ef4444", color: "#b91c1c", fontSize: 11.5 }}
+                      >
+                        {carrierCancelling ? "Đang hủy..." : "Hủy vận đơn"}
+                      </button>
+                    </div>
+                  </div>
+                  {modalTracking.loading && <div style={{ color: "#64748b" }}>Đang tải hành trình từ hãng vận chuyển...</div>}
+                  {!modalTracking.loading && modalTracking.error && (
+                    <div style={{ color: "#b91c1c" }}>{modalTracking.error}</div>
+                  )}
+                  {!modalTracking.loading && modalTracking.data && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", color: "#334155" }}>
+                        <span>
+                          Trạng thái hãng:{" "}
+                          <strong style={{ color: "#4338ca" }}>
+                            {modalTracking.data.status_text || modalTracking.data.status || "—"}
+                          </strong>
+                        </span>
+                        {(modalTracking.data.carrier_name || modalTracking.carrier) && (
+                          <span>Hãng: <strong>{modalTracking.data.carrier_name || modalTracking.carrier}</strong></span>
+                        )}
+                        {(modalTracking.data.total_fee ?? modalTracking.data.fee) != null && (
+                          <span>Phí ship: <strong>{formatCurrency(modalTracking.data.total_fee ?? modalTracking.data.fee)}</strong></span>
+                        )}
+                      </div>
+                      {Array.isArray(modalTracking.data.history) && modalTracking.data.history.length > 0 && (
+                        <div style={{ marginTop: 6, borderLeft: "2px solid #cbd5e1", paddingLeft: 10, display: "flex", flexDirection: "column", gap: 5 }}>
+                          {modalTracking.data.history.map((h, idx) => (
+                            <div key={idx} style={{ fontSize: 12 }}>
+                              <strong>{h.status_text || h.status}</strong>
+                              {h.updated_at ? <span style={{ color: "#64748b", marginLeft: 8 }}>{h.updated_at}</span> : null}
+                              {h.status_desc ? <div style={{ color: "#64748b", fontSize: 11.5 }}>{h.status_desc}</div> : null}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {Array.isArray(modalTracking.data.log) && modalTracking.data.log.length > 0 && (
+                        <div style={{ marginTop: 6, borderLeft: "2px solid #cbd5e1", paddingLeft: 10, display: "flex", flexDirection: "column", gap: 5 }}>
+                          {modalTracking.data.log.map((h, idx) => (
+                            <div key={idx} style={{ fontSize: 12 }}>
+                              <strong>{h.status}</strong>
+                              {h.updated_date ? <span style={{ color: "#64748b", marginLeft: 8 }}>{new Date(h.updated_date).toLocaleString("vi-VN")}</span> : null}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="table-wrap">
                 <table className="data-table">
                   <thead>
                     <tr>
                       <th>Mã SP</th>
                       <th>Tên sản phẩm</th>
+                      <th>Màu sắc</th>
                       <th>Size</th>
                       <th className="num-col">Đơn giá</th>
                       <th className="num-col">SL</th>
@@ -411,6 +857,7 @@ export default function OrderAdminPage() {
                       <tr key={item.id || item.productId}>
                         <td className="mono-cell">#{item.productId}</td>
                         <td style={{ fontWeight: 500 }}>{item.productName}</td>
+                        <td>{item.color || "—"}</td>
                         <td className="mono-cell">{item.size || "—"}</td>
                         <td className="num-col mono-cell">{formatCurrency(item.unitPrice)}</td>
                         <td className="num-col mono-cell">{item.quantity}</td>

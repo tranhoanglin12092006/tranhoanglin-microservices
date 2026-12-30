@@ -93,13 +93,49 @@ export default function NewsListPage() {
             </button>
           ))}
         </div>
-        <input
-          type="text"
-          className="news-search"
-          value={keyword}
-          onChange={(e) => setKeyword(e.target.value)}
-          placeholder="Tìm tiêu đề hoặc nội dung..."
-        />
+        <div style={{ position: "relative", minWidth: 260 }}>
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+            style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", opacity: 0.5, pointerEvents: "none" }}
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="M21 21l-4.3-4.3" />
+          </svg>
+          <input
+            type="text"
+            className="news-search"
+            style={{ width: "100%", paddingLeft: 34, paddingRight: keyword ? 30 : 12, height: 38 }}
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder="Tìm tiêu đề hoặc nội dung..."
+          />
+          {keyword && (
+            <button
+              type="button"
+              onClick={() => setKeyword("")}
+              aria-label="Xóa từ khóa"
+              style={{
+                position: "absolute",
+                right: 8,
+                top: "50%",
+                transform: "translateY(-50%)",
+                border: "none",
+                background: "transparent",
+                color: "var(--ink-muted)",
+                cursor: "pointer",
+                fontSize: 14,
+              }}
+            >
+              ×
+            </button>
+          )}
+        </div>
       </div>
 
       {loading ? (

@@ -63,7 +63,7 @@ export default function NotificationAdminPage() {
       const data = await notificationService.getAll();
       setNotifications(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(extractErrorMessage(err, "Không thể tải danh sách thông báo (Port 8088)."));
+      setError(extractErrorMessage(err, "Không thể tải danh sách thông báo (Port 8089)."));
     } finally {
       setLoading(false);
     }
@@ -122,7 +122,7 @@ export default function NotificationAdminPage() {
       <div className="admin-header">
         <div>
           <h1>Quản lý thông báo</h1>
-          <p className="ad-dash-sub">Lịch sử gửi từ Notification Service (:8088) · Hiển thị toàn chiều rộng</p>
+          <p className="ad-dash-sub">Lịch sử gửi từ Notification Service (:8089) · Hiển thị toàn chiều rộng</p>
         </div>
         <div className="ad-head-actions">
           <span className="ad-mono-tag tabular">{filteredNotifications.length} thông báo</span>

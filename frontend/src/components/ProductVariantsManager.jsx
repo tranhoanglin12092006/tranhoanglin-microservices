@@ -9,6 +9,8 @@ export default function ProductVariantsManager({ productId, onTotalChanged }) {
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [newSize, setNewSize] = useState("");
+  const [newColor, setNewColor] = useState("");
+  const [newColorHex, setNewColorHex] = useState("#111827");
   const [newStock, setNewStock] = useState("10");
 
   async function load() {
@@ -40,6 +42,8 @@ export default function ProductVariantsManager({ productId, onTotalChanged }) {
       setErr("");
       const created = await productService.createVariant(productId, {
         size: newSize.trim(),
+        color: newColor.trim() || undefined,
+        colorHex: newColor.trim() ? newColorHex : undefined,
         stockQuantity: Math.max(0, Number(newStock || 0)),
         active: true,
       });
@@ -54,6 +58,7 @@ export default function ProductVariantsManager({ productId, onTotalChanged }) {
         })
         .catch(() => {});
       setNewSize("");
+      setNewColor("");
       setNewStock("10");
       await load();
       onTotalChanged?.();
@@ -71,6 +76,8 @@ export default function ProductVariantsManager({ productId, onTotalChanged }) {
       setErr("");
       await productService.updateVariant(productId, variant.id, {
         size: variant.size,
+        color: variant.color,
+        colorHex: variant.colorHex,
         sku: variant.sku,
         price: variant.price,
         stockQuantity: nextQty,
@@ -150,7 +157,7 @@ export default function ProductVariantsManager({ productId, onTotalChanged }) {
                 key={v.id}
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "74px 1fr 90px auto",
+                  gridTemplateColumns: "68px minmax(110px, 1fr) 1fr 84px auto",
                   gap: 8,
                   alignItems: "center",
                   background: "#ffffff",
@@ -161,6 +168,19 @@ export default function ProductVariantsManager({ productId, onTotalChanged }) {
                 }}
               >
                 <strong className="mono">Size {v.size}</strong>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <span
+                    style={{
+                      width: 12,
+                      height: 12,
+                      borderRadius: "50%",
+                      background: v.colorHex || "#94a3b8",
+                      border: "1px solid rgba(0,0,0,0.15)",
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span title={v.color || "Mặc định"}>{v.color || "Mặc định"}</span>
+                </span>
                 <span className="mono" style={{ color: "#71717a", fontSize: 11.5, overflow: "hidden", textOverflow: "ellipsis" }}>
                   {v.sku || `#${v.id}`}
                 </span>
@@ -203,8 +223,22 @@ export default function ProductVariantsManager({ productId, onTotalChanged }) {
           type="text"
           value={newSize}
           onChange={(e) => setNewSize(e.target.value)}
-          placeholder="Size mới (VD: 44)"
-          style={{ flex: 1, minWidth: 120, height: 34, padding: "0 10px", borderRadius: 8, border: "1px solid var(--ad-line-strong, #d4d4d8)", fontSize: 12.5 }}
+          placeholder="Size (VD: 44)"
+          style={{ width: 96, height: 34, padding: "0 10px", borderRadius: 8, border: "1px solid var(--ad-line-strong, #d4d4d8)", fontSize: 12.5 }}
+        />
+        <input
+          type="text"
+          value={newColor}
+          onChange={(e) => setNewColor(e.target.value)}
+          placeholder="Màu sắc (VD: Kem, Đen...)"
+          style={{ flex: 1, minWidth: 130, height: 34, padding: "0 10px", borderRadius: 8, border: "1px solid var(--ad-line-strong, #d4d4d8)", fontSize: 12.5 }}
+        />
+        <input
+          type="color"
+          value={newColorHex}
+          onChange={(e) => setNewColorHex(e.target.value)}
+          title="Chọn mã màu"
+          style={{ width: 34, height: 34, padding: 2, borderRadius: 8, border: "1px solid var(--ad-line-strong, #d4d4d8)", background: "#fff", cursor: "pointer" }}
         />
         <input
           type="number"

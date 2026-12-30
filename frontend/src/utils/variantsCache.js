@@ -19,7 +19,13 @@ export async function fetchVariantsMap() {
         const pid = Number(v.productId);
         if (!pid || v.active === false) continue;
         if (!map[pid]) map[pid] = [];
-        map[pid].push(v);
+        const sz = String(v.size).trim();
+        const existing = map[pid].find((x) => String(x.size).trim() === sz);
+        if (existing) {
+          existing.stockQuantity = Number(existing.stockQuantity || 0) + Math.max(0, Number(v.stockQuantity || 0));
+        } else {
+          map[pid].push({ ...v, size: sz, stockQuantity: Math.max(0, Number(v.stockQuantity || 0)) });
+        }
       }
       Object.values(map).forEach((arr) =>
         arr.sort((a, b) => Number(a.size) - Number(b.size) || String(a.size).localeCompare(String(b.size)))

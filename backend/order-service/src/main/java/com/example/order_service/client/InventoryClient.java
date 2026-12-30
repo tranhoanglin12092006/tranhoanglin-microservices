@@ -2,6 +2,7 @@ package com.example.order_service.client;
 
 import com.example.order_service.dto.InventoryTransactionRequest;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -11,7 +12,7 @@ public class InventoryClient {
     private final RestClient restClient;
 
     public InventoryClient(
-            RestClient.Builder builder,
+            @LoadBalanced RestClient.Builder builder,
             @Value("${services.inventory.url}") String url
     ) {
         this.restClient = builder.baseUrl(url).build();

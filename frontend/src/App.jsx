@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { BrowserRouter, useLocation, useNavigate } from "react-router-dom";
 import AppRoutes from "./routes/AppRoutes";
 import { readStoredUser } from "./components/velox/VeloxAuthModal";
-import { loadProductsCart, saveProductsCart, upsertSharedProductItem } from "./utils/cartStorage";
+import { getCartItemKey, loadProductsCart, saveProductsCart, upsertSharedProductItem } from "./utils/cartStorage";
 
 const LOGIN_REQUIRED_MSG = "Vui lòng đăng nhập để sử dụng giỏ hàng.";
 
@@ -54,18 +54,20 @@ function AppContent() {
     return true;
   };
 
-  const handleAddToCart = (product, quantity) => {
+  const handleAddToCart = (product, quantity = 1) => {
     if (!requireLoginForCart()) return false;
+    const addQty = Math.max(1, Number(quantity) || 1);
+    const targetKey = getCartItemKey(product);
     setSelectedProducts((prev) => {
-      const existing = prev.find((item) => item.id === product.id);
+      const existing = prev.find((item) => getCartItemKey(item) === targetKey);
       if (existing) {
         return prev.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + quantity }
+          getCartItemKey(item) === targetKey
+            ? { ...item, ...product, quantity: Number(item.quantity || 0) + addQty }
             : item
         );
       }
-      return [...prev, { ...product, quantity }];
+      return [...prev, { ...product, quantity: addQty }];
     });
     return true;
   };

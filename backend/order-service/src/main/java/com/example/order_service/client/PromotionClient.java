@@ -3,6 +3,7 @@ package com.example.order_service.client;
 import com.example.order_service.dto.VoucherApplyRequest;
 import com.example.order_service.dto.VoucherApplyResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -14,7 +15,7 @@ public class PromotionClient {
     private final RestClient restClient;
 
     public PromotionClient(
-            RestClient.Builder builder,
+            @LoadBalanced RestClient.Builder builder,
             @Value("${services.promotion.url}") String url
     ) {
         this.restClient = builder.baseUrl(url).build();

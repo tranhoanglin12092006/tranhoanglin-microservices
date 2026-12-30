@@ -50,6 +50,12 @@ public class Order {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "ghn_order_code", length = 60)
+    private String ghnOrderCode;
+
+    @Column(name = "goship_order_code", length = 60)
+    private String goshipOrderCode;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnoreProperties("order")
     private List<OrderItem> orderItems = new ArrayList<>();

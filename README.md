@@ -10,20 +10,23 @@
 
 | STT | Service | Port | Database | Ghi chú |
 |---:|---|---:|---|---|
+| - | `discovery-server` | `8761` | - | Eureka Server (Service Discovery) |
+| - | `config-server` | `8888` | - | Config Server (Native Profile → `config-repo/`) |
+| - | `api-gateway` | `8080` | - | API Gateway WebFlux (`lb://`), CORS tập trung |
 | 1 | `product-service` | `8081` | `products_db` (MySQL) | Danh mục, Thương hiệu, Sản phẩm, Tìm kiếm/Lọc/Phân trang |
-| 2 | `order-service` | `8082` | `orders_db` (SQL Server) | Giỏ hàng, Đặt hàng, `RestClient`, RabbitMQ Producer, `@Scheduled` |
+| 2 | `order-service` | `8082` | `orders_db` (SQL Server) | Giỏ hàng, Đặt hàng, `@LoadBalanced RestClient`, RabbitMQ Producer, `@Scheduled` |
 | 3 | `user-service` | `8083` | `users_db` (MySQL) | Gộp Customer + Employee, Auth & Phân quyền (`CUSTOMER`, `EMPLOYEE`, `MANAGER`, `ADMIN`) |
 | 4 | `inventory-service` | `8084` | `inventories_db` (MySQL) | Tồn kho, Nhập/Xuất, Giữ hàng (`reserve`) & Hoàn hàng (`release`) |
 | 5 | `payment-service` | `8085` | `payments_db` (MySQL) | Phương thức thanh toán, Giao dịch thanh toán |
 | 6 | `promotion-service` | `8087` | `promotions_db` (MySQL) | Voucher giảm giá, Kiểm tra điều kiện & Áp dụng mã |
-| 7 | `notification-service` | `8088` | `notifications_db` (MySQL) | RabbitMQ Consumer (`@RabbitListener`), Idempotency (`eventId`), Lưu thông báo |
-| - | `frontend` (ReactJS) | `5173` | - | Giao diện Client & Admin (Dashboard, CRUD, Tìm kiếm/Lọc/Phân trang, Mock Auth) |
+| 7 | `notification-service` | `8089` | `notifications_db` (MySQL) | RabbitMQ Consumer (`@RabbitListener`), Idempotency (`eventId`), Lưu thông báo |
+| - | `frontend` (ReactJS) | `5173` | - | Gọi API qua Gateway `http://localhost:8080/api` |
 | - | `RabbitMQ` | `5672` / `15672` | - | Message Broker (`order.exchange` → `order.notification.queue`) |
 
 ## 3. Công nghệ sử dụng
 - **Backend:** Java 21, Spring Boot 4.2.0, Spring Data JPA, Jakarta Validation, `RestClient`, Spring AMQP (RabbitMQ), Lombok, SLF4J/Logback (`logs/<service>.log`).
 - **Database:** MySQL (`3306`) và Microsoft SQL Server (`1433`).
-- **Message Broker:** RabbitMQ Server (`order.exchange` – `DirectExchange`, routing key `order.notification`).
+- **Spring Cloud (`2026.0.0`):** Eureka Server/Client, Spring Cloud LoadBalancer (`@LoadBalanced`), API Gateway WebFlux, Config Server (`native` profile).
 - **Frontend:** ReactJS 19, Vite, Axios, React Router DOM.
 
 ## 4. Các chức năng & Quy trình nghiệp vụ đã hoàn thành

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { userService } from "../../services/userService";
 import { extractErrorMessage } from "../SimpleCatalogAdmin";
+import GoogleSignInButton from "./GoogleSignInButton";
 
 export const VELOX_USER_KEY = "velox_user";
 
@@ -218,6 +219,32 @@ export default function VeloxAuthModal({
               ? "Đăng ký tài khoản"
               : "Đăng nhập"}
           </button>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              margin: "12px 0",
+              color: "#9ca3af",
+              fontSize: 12,
+            }}
+          >
+            <span style={{ flex: 1, height: 1, background: "rgba(15,23,42,0.12)" }} />
+            <span>hoặc</span>
+            <span style={{ flex: 1, height: 1, background: "rgba(15,23,42,0.12)" }} />
+          </div>
+
+          <GoogleSignInButton
+            text={isRegister ? "signup_with" : "signin_with"}
+            onSuccess={(data) => {
+              setError("");
+              writeStoredUser(data);
+              onAuthSuccess?.(data, isRegister ? "register" : "login");
+              onClose?.();
+            }}
+            onError={(msg) => setError(msg || "Đăng nhập bằng Google thất bại.")}
+          />
 
           <p className="velox-auth-switch">
             {isRegister ? "Đã có tài khoản? " : "Chưa có tài khoản? "}

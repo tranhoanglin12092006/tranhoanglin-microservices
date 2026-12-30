@@ -152,6 +152,7 @@ export default function ClientLayout({
           productId: product.id,
           quantity: Number(product.quantity),
           size: product.size != null && String(product.size).trim() !== "" ? String(product.size).trim() : undefined,
+          color: (product.color || product.colorName) ? String(product.color || product.colorName).trim() : undefined,
         })),
       });
       onClearCart?.();

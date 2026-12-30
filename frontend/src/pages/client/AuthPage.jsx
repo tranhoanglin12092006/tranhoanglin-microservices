@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { userService } from "../../services/userService";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 import { readStoredUser, writeStoredUser } from "../../components/velox/VeloxAuthModal";
+import GoogleSignInButton from "../../components/velox/GoogleSignInButton";
 import { SHOES } from "../../data/veloxData";
 import VeloxFitImg from "../../components/velox/VeloxFitImg";
 
@@ -310,6 +311,38 @@ export default function AuthPage({ mode = "login" }) {
                   : "Đăng nhập"}
               </button>
             </form>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                margin: "16px 0 14px",
+                color: "var(--ink-muted, #9ca3af)",
+                fontSize: 12,
+              }}
+            >
+              <span style={{ flex: 1, height: 1, background: "rgba(15,23,42,0.12)" }} />
+              <span>hoặc</span>
+              <span style={{ flex: 1, height: 1, background: "rgba(15,23,42,0.12)" }} />
+            </div>
+
+            <GoogleSignInButton
+              text={isRegister ? "signup_with" : "signin_with"}
+              onSuccess={(data) => {
+                setError("");
+                writeStoredUser(data);
+                setSuccess(data?.message || "Đăng nhập bằng Google thành công!");
+                const target =
+                  location.state?.from ||
+                  (String(data?.role || "").toUpperCase() === "ADMIN" ? "/admin" : "/");
+                setTimeout(() => navigate(target, { replace: true }), 500);
+              }}
+              onError={(msg) => {
+                setSuccess("");
+                setError(msg || "Đăng nhập bằng Google thất bại.");
+              }}
+            />
 
             <div className="auth-panel-foot">
               <p>

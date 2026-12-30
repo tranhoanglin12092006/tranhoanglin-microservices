@@ -12,4 +12,8 @@ export const paymentService = {
     (await paymentApi.post("/payments/vnpay/create", data)).data,
   verifyVnpayReturn: async (queryString) =>
     (await paymentApi.get(`/payments/vnpay/return${queryString}`)).data,
+  createSepayPayment: async (data) =>
+    (await paymentApi.post("/payments/sepay/create", data)).data,
+  confirmSepayReturn: async (queryString) =>
+    (await paymentApi.get(`/payments/sepay/return${queryString}`)).data,
 };

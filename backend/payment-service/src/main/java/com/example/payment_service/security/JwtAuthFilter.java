@@ -27,9 +27,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String m = req.getMethod();
         String p = req.getRequestURI();
 
-        // Cho phép VNPay callbacks, GET, và POST /api/payments (order-service)
+        // Cho phép VNPay/SePay callbacks, GET, và POST /api/payments (order-service)
         boolean isAdminWrite = p.startsWith("/api/payments/")
                 && !p.startsWith("/api/payments/vnpay/")
+                && !p.startsWith("/api/payments/sepay/")
                 && ("PUT".equalsIgnoreCase(m) || "DELETE".equalsIgnoreCase(m));
 
         if (!isAdminWrite) {

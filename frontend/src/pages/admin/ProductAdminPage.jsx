@@ -435,6 +435,8 @@ export default function ProductAdminPage() {
               try {
                 await productService.createVariant(created.id, {
                   size: sz,
+                  color: form.colorName.trim() || undefined,
+                  colorHex: form.swatchHex || undefined,
                   stockQuantity: szQty,
                   active: true,
                 });
@@ -844,13 +846,32 @@ export default function ProductAdminPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label>Phối màu</label>
-                  <input
-                    type="text"
-                    value={form.colorName}
-                    onChange={(e) => setForm((p) => ({ ...p, colorName: e.target.value }))}
-                    placeholder="VD: Lửa Hồng"
-                  />
+                  <label>Màu sắc &amp; mã màu</label>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input
+                      type="text"
+                      value={form.colorName}
+                      onChange={(e) => setForm((p) => ({ ...p, colorName: e.target.value }))}
+                      placeholder="VD: Kem, Đỏ Crimson, Lửa Hồng..."
+                      style={{ flex: 1 }}
+                    />
+                    <input
+                      type="color"
+                      value={form.swatchHex || "#161615"}
+                      onChange={(e) => setForm((p) => ({ ...p, swatchHex: e.target.value }))}
+                      title="Chọn mã màu hiển thị"
+                      style={{
+                        width: 40,
+                        height: 38,
+                        padding: 2,
+                        borderRadius: 8,
+                        border: "1px solid var(--ad-line-strong, #d4d4d8)",
+                        background: "#fff",
+                        cursor: "pointer",
+                        flexShrink: 0,
+                      }}
+                    />
+                  </div>
                 </div>
               </div>
 

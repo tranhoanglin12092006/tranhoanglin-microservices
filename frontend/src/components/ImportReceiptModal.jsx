@@ -10,6 +10,8 @@ function makeEmptyRow() {
     productId: "",
     variantId: "",
     size: "",
+    color: "",
+    colorHex: "#111827",
     quantity: 1,
     unitCost: 0,
   };
@@ -65,16 +67,21 @@ export default function ImportReceiptModal({
       productId,
       variantId: firstVar ? String(firstVar.id) : "",
       size: firstVar ? firstVar.size : "",
+      color: firstVar?.color || prod?.colorName || "",
+      colorHex: firstVar?.colorHex || prod?.swatchHex || "#111827",
       unitCost: prod?.price ? Math.round(Number(prod.price) * 0.7) : 0,
     });
   };
 
   const handleVariantChange = (key, productId, variantId) => {
     const vars = variantsByProduct[Number(productId)] || [];
+    const prod = products.find((p) => Number(p.id) === Number(productId));
     const v = vars.find((x) => Number(x.id) === Number(variantId));
     updateRow(key, {
       variantId,
       size: v ? v.size : "",
+      color: v?.color || prod?.colorName || "",
+      colorHex: v?.colorHex || prod?.swatchHex || "#111827",
     });
   };
 
@@ -122,6 +129,8 @@ export default function ImportReceiptModal({
         try {
           await productService.updateVariant(Number(r.productId), Number(r.variantId), {
             size: v.size,
+            color: r.color || v.color,
+            colorHex: r.colorHex || v.colorHex,
             sku: v.sku,
             price: v.price,
             stockQuantity: Number(v.stockQuantity || 0) + Number(r.quantity),
@@ -221,11 +230,12 @@ export default function ImportReceiptModal({
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th style={{ minWidth: 220 }}>Sản phẩm</th>
+                    <th style={{ minWidth: 210 }}>Sản phẩm</th>
                     <th style={{ width: 130 }}>Size EU</th>
-                    <th style={{ width: 95 }}>Số lượng</th>
-                    <th style={{ width: 145 }}>Đơn giá nhập (₫)</th>
-                    <th className="num-col" style={{ width: 130 }}>Thành tiền</th>
+                    <th style={{ minWidth: 135 }}>Màu sắc</th>
+                    <th style={{ width: 90 }}>Số lượng</th>
+                    <th style={{ width: 140 }}>Đơn giá nhập (₫)</th>
+                    <th className="num-col" style={{ width: 125 }}>Thành tiền</th>
                     <th style={{ width: 64 }} />
                   </tr>
                 </thead>
@@ -272,6 +282,28 @@ export default function ImportReceiptModal({
                               style={{ width: "100%", height: 34 }}
                             />
                           )}
+                        </td>
+                        <td>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <span
+                              style={{
+                                width: 14,
+                                height: 14,
+                                borderRadius: "50%",
+                                background: row.colorHex || "#94a3b8",
+                                border: "1px solid rgba(0,0,0,0.18)",
+                                flexShrink: 0,
+                              }}
+                              title={row.colorHex || ""}
+                            />
+                            <input
+                              type="text"
+                              value={row.color || ""}
+                              onChange={(e) => updateRow(row.key, { color: e.target.value })}
+                              placeholder="VD: Kem"
+                              style={{ width: "100%", height: 34, fontSize: 12.5 }}
+                            />
+                          </div>
                         </td>
                         <td>
                           <input

@@ -15,6 +15,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     Optional<Order> findFirstByStatusIgnoreCaseOrderByCreatedAtAsc(String status);
 
+    Optional<Order> findFirstByGhnOrderCodeIgnoreCase(String ghnOrderCode);
+
+    Optional<Order> findFirstByGoshipOrderCodeIgnoreCase(String goshipOrderCode);
+
     @Query("""
             SELECT o FROM Order o
             WHERE (:keyword IS NULL OR LOWER(o.customerName) LIKE LOWER(CONCAT('%', :keyword, '%'))

@@ -9,6 +9,8 @@ import java.util.Optional;
 public interface ProductVariantRepository extends JpaRepository<ProductVariant, Long> {
     List<ProductVariant> findByProductIdOrderBySizeAsc(Long productId);
     Optional<ProductVariant> findByProductIdAndSizeIgnoreCase(Long productId, String size);
+    Optional<ProductVariant> findByProductIdAndSizeIgnoreCaseAndColorIgnoreCase(Long productId, String size, String color);
+    List<ProductVariant> findByProductIdAndSizeIgnoreCaseOrderByIdAsc(Long productId, String size);
     boolean existsByProductIdAndSizeIgnoreCase(Long productId, String size);
     boolean existsBySkuIgnoreCase(String sku);
 }

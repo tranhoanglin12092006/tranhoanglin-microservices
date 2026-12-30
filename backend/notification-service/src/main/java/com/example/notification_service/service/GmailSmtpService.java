@@ -37,7 +37,7 @@ public class GmailSmtpService {
             .connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
-    private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
+    private final ExecutorService executor = Executors.newFixedThreadPool(3, r -> {
         Thread t = new Thread(r, "velox-email-sender");
         t.setDaemon(true);
         return t;
@@ -74,7 +74,7 @@ public class GmailSmtpService {
 
                 sendHtmlEmail(recipientEmail, subject, payload.htmlBody(), payload.inlineImages());
                 log.info("Đã gửi email đơn hàng #{} tới {} thành công.", event.orderId(), recipientEmail);
-            } catch (Exception ex) {
+            } catch (Throwable ex) {
                 log.error("Lỗi gửi email cho đơn hàng #{}: {}", event.orderId(), ex.getMessage());
             }
         });
@@ -194,7 +194,7 @@ public class GmailSmtpService {
 
         SSLSocketFactory factory = (SSLSocketFactory) SSLSocketFactory.getDefault();
         try (SSLSocket socket = (SSLSocket) factory.createSocket(config.getHost(), config.getPort())) {
-            socket.setSoTimeout(15000);
+            socket.setSoTimeout(10000);
             BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
             BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
 
@@ -365,7 +365,7 @@ public class GmailSmtpService {
                 }
             }
         } catch (Exception ex) {
-            log.warn("KhÃ´ng láº¥y Ä‘Æ°á»£c áº£nh gallery sáº£n pháº©m #{}: {}", productId, ex.getMessage());
+            log.warn("Không lấy được ảnh gallery sản phẩm #{}: {}", productId, ex.getMessage());
         }
         return null;
     }
@@ -396,7 +396,7 @@ public class GmailSmtpService {
             if (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://")) return null;
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(imageUrl))
-                    .timeout(Duration.ofSeconds(8))
+                    .timeout(Duration.ofSeconds(3))
                     .GET()
                     .build();
             HttpResponse<byte[]> res = httpClient.send(req, HttpResponse.BodyHandlers.ofByteArray());
@@ -405,7 +405,7 @@ public class GmailSmtpService {
             if (!mimeType.startsWith("image/")) return null;
             return new InlineImage(cid, mimeType, Base64.getEncoder().encodeToString(res.body()));
         } catch (Exception ex) {
-            log.warn("KhÃ´ng nhÃºng Ä‘Æ°á»£c áº£nh email {}: {}", cid, ex.getMessage());
+            log.warn("Không nhúng được ảnh email {}: {}", cid, ex.getMessage());
             return null;
         }
     }
@@ -457,7 +457,7 @@ public class GmailSmtpService {
                         </a>
                       </div>
                       <p style="margin:24px 0 0;font-size:12px;color:#9ca3af;text-align:center;">
-                        Email này được gửi tự động từ hệ thống VÉLOX STUDIO Microservices (Notification Service :8088).
+                        Email này được gửi tự động từ hệ thống VÉLOX STUDIO Microservices (Notification Service :8089).
                       </p>
                     </div>
                   </div>
@@ -488,17 +488,20 @@ public class GmailSmtpService {
             String imgSrc = fetchProductImage(item.productId());
             if (imgSrc == null) imgSrc = fetchProductGalleryImage(item.productId());
             String imgHtml;
-            String cid = "prod-" + item.productId() + "-" + i;
-            InlineImage inlineImage = loadInlineImage(imgSrc, cid);
-            if (inlineImage != null) {
-                inlineImages.add(inlineImage);
-                imgHtml = "<img src=\"cid:" + cid + "\" alt=\"" + escapeHtml(item.productName())
-                        + "\" width=\"60\" height=\"60\" style=\"display:block;width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb;background:#f9fafb;\" />";
-            } else if (imgSrc != null && (imgSrc.startsWith("http://") || imgSrc.startsWith("https://"))) {
+            if (imgSrc != null && (imgSrc.startsWith("http://") || imgSrc.startsWith("https://"))) {
+                // Dùng URL công khai trực tiếp để email gửi nhanh, không tải ảnh đồng bộ làm chậm/timeout SMTP
                 imgHtml = "<img src=\"" + escapeHtml(imgSrc) + "\" alt=\"" + escapeHtml(item.productName())
                         + "\" width=\"60\" height=\"60\" style=\"display:block;width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb;background:#f9fafb;\" />";
             } else {
-                imgHtml = placeholderImgHtml(item.productName());
+                String cid = "prod-" + item.productId() + "-" + i;
+                InlineImage inlineImage = loadInlineImage(imgSrc, cid);
+                if (inlineImage != null) {
+                    inlineImages.add(inlineImage);
+                    imgHtml = "<img src=\"cid:" + cid + "\" alt=\"" + escapeHtml(item.productName())
+                            + "\" width=\"60\" height=\"60\" style=\"display:block;width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb;background:#f9fafb;\" />";
+                } else {
+                    imgHtml = placeholderImgHtml(item.productName());
+                }
             }
 
             double unit = parseDoubleSafe(item.unitPrice());

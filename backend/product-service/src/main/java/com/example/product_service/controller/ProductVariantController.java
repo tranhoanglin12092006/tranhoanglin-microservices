@@ -63,6 +63,16 @@ public class ProductVariantController {
         ProductVariant variant = new ProductVariant();
         variant.setProductId(productId);
         variant.setSize(size);
+        variant.setColor(
+                request.color() != null && !request.color().isBlank()
+                        ? request.color().trim()
+                        : product.getColorName()
+        );
+        variant.setColorHex(
+                request.colorHex() != null && !request.colorHex().isBlank()
+                        ? request.colorHex().trim()
+                        : product.getSwatchHex()
+        );
         variant.setSku(sku);
         variant.setPrice(request.price() != null ? request.price() : product.getPrice());
         variant.setStockQuantity(request.stockQuantity() != null ? request.stockQuantity() : 0);
@@ -104,6 +114,12 @@ public class ProductVariantController {
         if (request.active() != null) {
             existing.setActive(request.active());
         }
+        if (request.color() != null) {
+            existing.setColor(request.color().trim());
+        }
+        if (request.colorHex() != null) {
+            existing.setColorHex(request.colorHex().trim());
+        }
 
         ProductVariant saved = variantRepository.save(existing);
         syncParentProductTotalStock(productId);
@@ -128,20 +144,42 @@ public class ProductVariantController {
     public ResponseEntity<ProductVariant> adjustStock(
             @PathVariable Long productId,
             @RequestParam String size,
+            @RequestParam(required = false) String color,
             @RequestParam int delta) {
         String normalizedSize = size == null ? "" : size.trim().toUpperCase();
         if (normalizedSize.isEmpty()) {
             throw new IllegalArgumentException("Thiếu thông tin size cần cập nhật tồn kho.");
         }
-        ProductVariant variant = variantRepository.findByProductIdAndSizeIgnoreCase(productId, normalizedSize)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Không tìm thấy biến thể size " + normalizedSize + " của sản phẩm #" + productId));
+        String normalizedColor = color == null ? "" : color.trim();
+        ProductVariant variant = null;
+        if (!normalizedColor.isEmpty()) {
+            variant = variantRepository
+                    .findByProductIdAndSizeIgnoreCaseAndColorIgnoreCase(productId, normalizedSize, normalizedColor)
+                    .orElse(null);
+        }
+        if (variant == null) {
+            List<ProductVariant> matches = variantRepository.findByProductIdAndSizeIgnoreCaseOrderByIdAsc(productId, normalizedSize);
+            if (!matches.isEmpty()) {
+                variant = matches.stream()
+                        .filter(v -> delta >= 0 || (v.getStockQuantity() != null && v.getStockQuantity() + delta >= 0))
+                        .findFirst()
+                        .orElse(matches.get(0));
+            }
+        }
+        if (variant == null) {
+            throw new ResourceNotFoundException(
+                    "Không tìm thấy biến thể size " + normalizedSize
+                            + (normalizedColor.isEmpty() ? "" : " · màu " + normalizedColor)
+                            + " của sản phẩm #" + productId);
+        }
 
         int current = variant.getStockQuantity() == null ? 0 : variant.getStockQuantity();
         int next = current + delta;
         if (delta < 0 && next < 0) {
             throw new IllegalArgumentException(
-                    "Không đủ tồn kho cho size " + normalizedSize + " (chỉ còn " + current + " sp).");
+                    "Không đủ tồn kho cho size " + normalizedSize
+                            + (variant.getColor() != null ? " · màu " + variant.getColor() : "")
+                            + " (chỉ còn " + current + " sp).");
         }
         variant.setStockQuantity(Math.max(0, next));
         ProductVariant saved = variantRepository.save(variant);

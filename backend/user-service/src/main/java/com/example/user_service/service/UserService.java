@@ -6,11 +6,13 @@ import com.example.user_service.entity.User;
 import com.example.user_service.exception.ResourceNotFoundException;
 import com.example.user_service.repository.UserRepository;
 import com.example.user_service.security.JwtUtil;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -23,22 +25,30 @@ import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class UserService {
 
     private final UserRepository repository;
     private final JwtUtil jwtUtil;
+    private final String googleClientId;
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final SecureRandom secureRandom = new SecureRandom();
     private final Map<String, OtpEntry> otpStore = new ConcurrentHashMap<>();
 
     private record OtpEntry(String code, LocalDateTime expiresAt) {}
 
-    public UserService(UserRepository repository, JwtUtil jwtUtil) {
+    public UserService(
+            UserRepository repository,
+            JwtUtil jwtUtil,
+            @Value("${google.client-id:}") String googleClientId) {
         this.repository = repository;
         this.jwtUtil = jwtUtil;
+        this.googleClientId = googleClientId == null ? "" : googleClientId.trim();
     }
 
     public List<UserResponse> getAll(String roleFilter) {
@@ -160,7 +170,7 @@ public class UserService {
                     otp
             );
             HttpRequest req = HttpRequest.newBuilder()
-                    .uri(URI.create("http://localhost:8088/api/notifications/otp-email"))
+                    .uri(URI.create("http://localhost:8089/api/notifications/otp-email"))
                     .header("Content-Type", "application/json")
                     .timeout(Duration.ofSeconds(15))
                     .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
@@ -171,7 +181,7 @@ public class UserService {
             }
         } catch (Exception ex) {
             otpStore.remove(email);
-            throw new IllegalStateException("Không thể gửi email OTP lúc này. Vui lòng kiểm tra Notification Service (:8088).");
+            throw new IllegalStateException("Không thể gửi email OTP lúc này. Vui lòng kiểm tra Notification Service (:8089).");
         }
     }
 
@@ -257,6 +267,110 @@ public class UserService {
                 "Đăng nhập thành công với vai trò " + user.getRole().name(),
                 token
         );
+    }
+
+    /**
+     * Xác thực Google ID Token trực tiếp qua Google tokeninfo endpoint.
+     * - Nếu email đã có trong hệ thống -> đăng nhập ngay.
+     * - Nếu email chưa có -> tự động tạo tài khoản CUSTOMER mới rồi đăng nhập.
+     */
+    public AuthResponse loginWithGoogle(String rawCredential) {
+        String idToken = rawCredential == null ? "" : rawCredential.trim();
+        if (idToken.isBlank()) {
+            throw new IllegalArgumentException("Thiếu mã xác thực Google (credential).");
+        }
+        if (googleClientId.isBlank()) {
+            throw new IllegalStateException("Chưa cấu hình GOOGLE_CLIENT_ID trên user-service.");
+        }
+
+        String json;
+        try {
+            String url = "https://oauth2.googleapis.com/tokeninfo?id_token="
+                    + URLEncoder.encode(idToken, StandardCharsets.UTF_8);
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(10))
+                    .GET()
+                    .build();
+            HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (res.statusCode() != 200) {
+                throw new IllegalArgumentException("Token Google không hợp lệ hoặc đã hết hạn.");
+            }
+            json = res.body();
+        } catch (IllegalArgumentException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Không thể xác thực với Google lúc này: " + ex.getMessage());
+        }
+
+        String aud = extractJsonField(json, "aud");
+        if (!googleClientId.equals(aud)) {
+            throw new IllegalArgumentException("Google Client ID không khớp với cấu hình hệ thống.");
+        }
+
+        String emailVerified = extractJsonField(json, "email_verified");
+        if (!"true".equalsIgnoreCase(emailVerified)) {
+            throw new IllegalArgumentException("Email Google chưa được xác minh.");
+        }
+
+        String email = extractJsonField(json, "email");
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("Không lấy được email từ tài khoản Google.");
+        }
+        email = email.trim().toLowerCase();
+
+        String fullName = extractJsonField(json, "name");
+        if (fullName == null || fullName.isBlank()) {
+            fullName = email.substring(0, email.indexOf('@'));
+        }
+
+        boolean isNewUser = false;
+        User user = repository.findByEmailIgnoreCase(email).orElse(null);
+        if (user == null) {
+            isNewUser = true;
+            user = new User();
+            user.setFullName(fullName.trim());
+            user.setEmail(email);
+            user.setPassword(hashPassword("GOOGLE_" + UUID.randomUUID()));
+            user.setPhone("");
+            user.setRole(Role.CUSTOMER);
+            user.setTier("STANDARD");
+            user.setActive(Boolean.TRUE);
+            user.setCreatedAt(LocalDateTime.now());
+            user = repository.save(user);
+        } else if (!Boolean.TRUE.equals(user.getActive())) {
+            throw new IllegalArgumentException("Tài khoản đã bị khóa.");
+        }
+
+        String token = jwtUtil.generateToken(user.getId(), user.getEmail(), user.getRole().name());
+        String msg = isNewUser
+                ? "Đăng ký & đăng nhập bằng Google thành công!"
+                : "Đăng nhập bằng Google thành công!";
+        return new AuthResponse(
+                user.getId(),
+                user.getFullName(),
+                user.getEmail(),
+                user.getPhone(),
+                user.getAddress(),
+                user.getRole().name(),
+                user.getTier(),
+                user.getRole().getPermissions(),
+                msg,
+                token
+        );
+    }
+
+    private String extractJsonField(String json, String key) {
+        if (json == null || key == null) return null;
+        Pattern p = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*(?:\"((?:\\\\.|[^\"\\\\])*)\"|(true|false))");
+        Matcher m = p.matcher(json);
+        if (m.find()) {
+            if (m.group(1) != null) {
+                return m.group(1).replace("\\\"", "\"").replace("\\\\", "\\");
+            }
+            return m.group(2);
+        }
+        return null;
     }
 
     private User findOrThrow(Long id) {

@@ -106,6 +106,9 @@ export default function VeloxHeader({
             <NavLink to="/track-order" className={({ isActive }) => (isActive ? "active" : "")}>
               Tra cứu đơn
             </NavLink>
+            <NavLink to="/tra-cuoc" className={({ isActive }) => (isActive ? "active" : "")}>
+              Tra cước
+            </NavLink>
             <NavLink to="/news" className={({ isActive }) => (isActive ? "active" : "")}>
               Tin tức
             </NavLink>

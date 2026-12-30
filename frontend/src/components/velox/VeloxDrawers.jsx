@@ -113,7 +113,7 @@ export default function VeloxDrawers({
                     </div>
                     <div className="c-info">
                       <div className="c-name">
-                        {s.model} · {s.colour}
+                        {s.model} · {it.color || it.colorName || s.colour}
                       </div>
                       <div className="c-meta">
                         Size

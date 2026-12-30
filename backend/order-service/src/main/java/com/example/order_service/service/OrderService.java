@@ -1,6 +1,8 @@
 package com.example.order_service.service;
 
 import com.example.order_service.client.CustomerClient;
+import com.example.order_service.client.GhnClient;
+import com.example.order_service.client.GoshipClient;
 import com.example.order_service.client.InventoryClient;
 import com.example.order_service.client.NotificationClient;
 import com.example.order_service.client.PaymentClient;
@@ -42,6 +44,8 @@ public class OrderService {
     private final PromotionClient promotionClient;
     private final NotificationClient notificationClient;
     private final OrderNotificationProducer orderNotificationProducer;
+    private final GhnClient ghnClient;
+    private final GoshipClient goshipClient;
 
     public OrderService(
             OrderRepository repository,
@@ -51,7 +55,9 @@ public class OrderService {
             PaymentClient paymentClient,
             PromotionClient promotionClient,
             NotificationClient notificationClient,
-            OrderNotificationProducer orderNotificationProducer) {
+            OrderNotificationProducer orderNotificationProducer,
+            GhnClient ghnClient,
+            GoshipClient goshipClient) {
         this.repository = repository;
         this.productClient = productClient;
         this.customerClient = customerClient;
@@ -60,12 +66,15 @@ public class OrderService {
         this.promotionClient = promotionClient;
         this.notificationClient = notificationClient;
         this.orderNotificationProducer = orderNotificationProducer;
+        this.ghnClient = ghnClient;
+        this.goshipClient = goshipClient;
     }
 
     public ProductResponse getProduct(Long productId) {
         return productClient.getById(productId);
     }
 
+    @Transactional(readOnly = true)
     public List<OrderResponse> getAll() {
         return repository.findAll().stream().map(this::toResponse).toList();
     }
@@ -120,17 +129,22 @@ public class OrderService {
             }
 
             String itemSize = (itemReq.size() != null && !itemReq.size().isBlank()) ? itemReq.size().trim() : null;
+            String itemColor = (itemReq.color() != null && !itemReq.color().isBlank()) ? itemReq.color().trim() : null;
             inventoryClient.reserve(product.id(), itemReq.quantity(),
-                    itemSize != null ? "Giữ hàng cho đơn mới (size " + itemSize + ")" : "Giữ hàng cho đơn mới");
+                    itemSize != null
+                            ? "Giữ hàng cho đơn mới (size " + itemSize + (itemColor != null ? ", màu " + itemColor : "") + ")"
+                            : "Giữ hàng cho đơn mới");
 
             if (itemSize != null) {
                 try {
-                    productClient.adjustVariantStock(product.id(), itemSize, -itemReq.quantity());
+                    productClient.adjustVariantStock(product.id(), itemSize, itemColor, -itemReq.quantity());
                 } catch (Exception ex) {
                     inventoryClient.release(product.id(), itemReq.quantity(),
                             "Hoàn giữ hàng do lỗi trừ tồn kho size " + itemSize);
                     throw new IllegalArgumentException(
-                            "Không thể trừ tồn kho size " + itemSize + " cho sản phẩm " + product.name() + ": " + ex.getMessage());
+                            "Không thể trừ tồn kho size " + itemSize
+                                    + (itemColor != null ? " · màu " + itemColor : "")
+                                    + " cho sản phẩm " + product.name() + ": " + ex.getMessage());
                 }
             }
 
@@ -143,6 +157,7 @@ public class OrderService {
             orderItem.setProductName(product.name());
             orderItem.setQuantity(itemReq.quantity());
             orderItem.setSize(itemSize);
+            orderItem.setColor(itemColor);
             orderItem.setUnitPrice(product.price());
             order.getOrderItems().add(orderItem);
         }
@@ -225,9 +240,29 @@ public class OrderService {
         if (OrderConstants.STATUS_CANCELLED.equals(newStatus) && !OrderConstants.STATUS_CANCELLED.equals(oldStatus)) {
             for (OrderItem item : existing.getOrderItems()) {
                 if (item.getSize() != null && !item.getSize().isBlank()) {
-                    productClient.adjustVariantStock(item.getProductId(), item.getSize(), item.getQuantity());
+                    productClient.adjustVariantStock(item.getProductId(), item.getSize(), item.getColor(), item.getQuantity());
                 }
                 inventoryClient.release(item.getProductId(), item.getQuantity(), "Hoàn hàng do hủy đơn #" + id);
+            }
+            if (existing.getGhnOrderCode() != null && !existing.getGhnOrderCode().isBlank()) {
+                try {
+                    java.util.Map<String, Object> ghnCancel = ghnClient.cancelOrder(List.of(existing.getGhnOrderCode().trim()));
+                    if (!Boolean.TRUE.equals(ghnCancel.get("ok"))) {
+                        System.err.println("[OrderService] GHN từ chối hủy đơn #" + id + " (" + existing.getGhnOrderCode() + "): " + ghnCancel.get("message"));
+                    }
+                } catch (Exception ex) {
+                    System.err.println("[OrderService] Lỗi gọi GHN hủy đơn #" + id + ": " + ex.getMessage());
+                }
+            }
+            if (existing.getGoshipOrderCode() != null && !existing.getGoshipOrderCode().isBlank()) {
+                try {
+                    java.util.Map<String, Object> gsCancel = goshipClient.cancelShipment(existing.getGoshipOrderCode().trim());
+                    if (!Boolean.TRUE.equals(gsCancel.get("ok"))) {
+                        System.err.println("[OrderService] Goship từ chối hủy đơn #" + id + " (" + existing.getGoshipOrderCode() + "): " + gsCancel.get("message"));
+                    }
+                } catch (Exception ex) {
+                    System.err.println("[OrderService] Lỗi gọi Goship hủy đơn #" + id + ": " + ex.getMessage());
+                }
             }
         }
 
@@ -284,6 +319,72 @@ public class OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng: " + id));
     }
 
+    @Transactional
+    public void saveGhnOrderCode(Long id, String orderCode) {
+        Order order = findOrThrow(id);
+        order.setGhnOrderCode(orderCode);
+        repository.save(order);
+    }
+
+    @Transactional
+    public void saveGoshipOrderCode(Long id, String shipmentId) {
+        Order order = findOrThrow(id);
+        order.setGoshipOrderCode(shipmentId);
+        repository.save(order);
+    }
+
+    public java.util.Optional<OrderResponse> findByGhnOrderCode(String code) {
+        if (code == null || code.isBlank()) return java.util.Optional.empty();
+        return repository.findFirstByGhnOrderCodeIgnoreCase(code.trim()).map(this::toResponse);
+    }
+
+    public java.util.Optional<OrderResponse> findByGoshipOrderCode(String code) {
+        if (code == null || code.isBlank()) return java.util.Optional.empty();
+        return repository.findFirstByGoshipOrderCodeIgnoreCase(code.trim()).map(this::toResponse);
+    }
+
+    /**
+     * Đồng bộ trạng thái từ hãng vận chuyển (GHN / Goship) về đơn hàng nội bộ.
+     * Bỏ qua chuyển lùi hoặc đơn đã khóa (DELIVERED/COMPLETED/CANCELLED).
+     */
+    @Transactional
+    public OrderResponse applyCarrierStatus(Long id, String targetStatus, String carrierLabel) {
+        Order existing = findOrThrow(id);
+        String oldStatus = existing.getStatus() == null ? "PENDING" : existing.getStatus().trim().toUpperCase();
+        String newStatus = targetStatus == null ? "" : targetStatus.trim().toUpperCase();
+        if (newStatus.isBlank() || oldStatus.equals(newStatus)) {
+            return toResponse(existing);
+        }
+        if ("CANCELLED".equals(oldStatus) || "DELIVERED".equals(oldStatus) || "COMPLETED".equals(oldStatus)) {
+            return toResponse(existing);
+        }
+
+        existing.setStatus(newStatus);
+        if (OrderConstants.STATUS_CANCELLED.equals(newStatus)) {
+            for (OrderItem item : existing.getOrderItems()) {
+                if (item.getSize() != null && !item.getSize().isBlank()) {
+                    productClient.adjustVariantStock(item.getProductId(), item.getSize(), item.getColor(), item.getQuantity());
+                }
+                inventoryClient.release(item.getProductId(), item.getQuantity(), "Hoàn hàng do hủy từ " + carrierLabel + " đơn #" + id);
+            }
+        } else if ("DELIVERED".equals(newStatus) || "COMPLETED".equals(newStatus)) {
+            for (OrderItem item : existing.getOrderItems()) {
+                inventoryClient.commit(item.getProductId(), item.getQuantity(), "Chốt xuất kho giao thành công từ " + carrierLabel + " đơn #" + id);
+            }
+        }
+        Order saved = repository.save(existing);
+
+        sendOrderNotificationAfterCommit(new OrderNotificationEvent(
+                saved.getCustomerId(),
+                saved.getId(),
+                OrderConstants.NOTIF_TYPE_ORDER_STATUS,
+                OrderConstants.NOTIF_CHANNEL_EMAIL,
+                "Cập nhật đơn hàng #" + saved.getId() + " (" + carrierLabel + ")",
+                "Đơn hàng #" + saved.getId() + " đã đồng bộ từ " + carrierLabel + " sang trạng thái " + newStatus + "."
+        ));
+        return toResponse(saved);
+    }
+
     private OrderResponse toResponse(Order order) {
         List<OrderResponse.OrderItemSummary> itemSummaries = order.getOrderItems()
                 .stream()
@@ -293,7 +394,8 @@ public class OrderService {
                         item.getProductName(),
                         item.getQuantity(),
                         item.getUnitPrice(),
-                        item.getSize()
+                        item.getSize(),
+                        item.getColor()
                 ))
                 .toList();
 
@@ -306,6 +408,8 @@ public class OrderService {
                 order.getCustomerName(),
                 order.getShippingAddress(),
                 order.getPhone(),
+                order.getGhnOrderCode(),
+                order.getGoshipOrderCode(),
                 itemSummaries
         );
     }

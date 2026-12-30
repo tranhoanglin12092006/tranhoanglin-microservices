@@ -24,8 +24,11 @@ export default function ProductDetailPage({ onAddToCart }) {
     return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
   });
 
-  const updateUrlParams = (nextSize, nextQty) => {
+  const updateUrlParams = (nextSize, nextQty, nextColor) => {
     const params = new URLSearchParams(searchParams);
+    if (nextColor != null && String(nextColor).trim() !== "") {
+      params.set("color", String(nextColor));
+    }
     if (nextSize != null && String(nextSize).trim() !== "") {
       params.set("size", String(nextSize));
     }
@@ -39,7 +42,35 @@ export default function ProductDetailPage({ onAddToCart }) {
   const [addedMsg, setAddedMsg] = useState("");
   const [wished, setWished] = useState(false);
   const [variants, setVariants] = useState([]);
+  const [selectedColor, setSelectedColor] = useState("");
   const [selectedVariant, setSelectedVariant] = useState(null);
+
+  // Gom nhóm các màu sắc RIÊNG của chính sản phẩm này từ bảng product_variants
+  const variantColors = useMemo(() => {
+    const map = new Map();
+    for (const v of variants) {
+      const name = String(v.color || product?.colorName || "Mặc định").trim();
+      const key = name.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          name,
+          hex: v.colorHex || product?.swatchHex || "#111827",
+          totalStock: 0,
+        });
+      }
+      map.get(key).totalStock += Math.max(0, Number(v.stockQuantity || 0));
+    }
+    return Array.from(map.values());
+  }, [variants, product]);
+
+  // Danh sách size ứng với màu sắc đang chọn (không nhảy sang sản phẩm khác)
+  const visibleVariants = useMemo(() => {
+    if (!selectedColor) return variants;
+    const filtered = variants.filter(
+      (v) => String(v.color || product?.colorName || "Mặc định").trim().toLowerCase() === selectedColor.trim().toLowerCase()
+    );
+    return filtered.length > 0 ? filtered : variants;
+  }, [variants, selectedColor, product]);
 
   useEffect(() => {
     let active = true;
@@ -49,24 +80,36 @@ export default function ProductDetailPage({ onAddToCart }) {
         if (!active) return;
         const arr = Array.isArray(list) ? list : [];
         setVariants(arr);
+        const urlColor = searchParams.get("color");
         const urlSize = searchParams.get("size");
+        const firstColor =
+          (urlColor && arr.find((v) => String(v.color || "").trim().toLowerCase() === urlColor.trim().toLowerCase())?.color) ||
+          arr[0]?.color ||
+          "";
+        setSelectedColor(firstColor);
+
+        const pool = firstColor
+          ? arr.filter((v) => String(v.color || "").trim().toLowerCase() === firstColor.trim().toLowerCase())
+          : arr;
         const matchedFromUrl = urlSize
-          ? arr.find((v) => String(v.size) === String(urlSize))
+          ? pool.find((v) => String(v.size) === String(urlSize))
           : null;
         const chosen =
           matchedFromUrl ||
-          arr.find((v) => Number(v.stockQuantity || 0) > 0) ||
+          pool.find((v) => Number(v.stockQuantity || 0) > 0) ||
+          pool[0] ||
           arr[0] ||
           null;
         setSelectedVariant(chosen);
-        if (chosen && !matchedFromUrl) {
+        if (chosen && (!matchedFromUrl || (firstColor && !urlColor))) {
           const curQty = Math.max(1, Number(searchParams.get("qty") || 1));
-          updateUrlParams(chosen.size, curQty);
+          updateUrlParams(chosen.size, curQty, chosen.color || firstColor);
         }
       })
       .catch(() => {
         if (active) {
           setVariants([]);
+          setSelectedColor("");
           setSelectedVariant(null);
         }
       });
@@ -190,7 +233,12 @@ export default function ProductDetailPage({ onAddToCart }) {
 
   const handleAdd = () => {
     if (isOut) return;
-    const addedOk = onAddToCart(product, Math.max(1, Number(qty) || 1));
+    const chosenSize = selectedVariant?.size || searchParams.get("size") || undefined;
+    const chosenColor = selectedVariant?.color || selectedColor || product.colorName || undefined;
+    const addedOk = onAddToCart(
+      { ...product, size: chosenSize, color: chosenColor, colorName: chosenColor || product.colorName },
+      Math.max(1, Number(qty) || 1)
+    );
     if (addedOk === false) return;
     setAddedMsg("Đã thêm vào giỏ hàng!");
     setTimeout(() => setAddedMsg(""), 2200);
@@ -369,27 +417,91 @@ export default function ProductDetailPage({ onAddToCart }) {
           </p>
 
           <div className="pd-stock">
-            <span className={`p-stock-dot${isLow || isOut ? " low" : ""}`} />
+            <span className={`p-stock-dot${selectedVariant ? (Number(selectedVariant.stockQuantity || 0) <= 2 ? " low" : "") : (isLow || isOut ? " low" : "")}`} />
             <span>
               {selectedVariant
                 ? Number(selectedVariant.stockQuantity || 0) <= 0
-                  ? `Size ${selectedVariant.size} tạm hết hàng`
-                  : `Size ${selectedVariant.size} còn ${selectedVariant.stockQuantity} sản phẩm`
+                  ? `${selectedVariant.color || selectedColor ? `Màu ${selectedVariant.color || selectedColor} · ` : ""}Size ${selectedVariant.size} · Tạm hết hàng`
+                  : `${selectedVariant.color || selectedColor ? `Màu ${selectedVariant.color || selectedColor} · ` : ""}Size ${selectedVariant.size} · Kho còn ${selectedVariant.stockQuantity} sản phẩm`
                 : isOut
                 ? "Tạm hết hàng"
                 : isLow
                 ? `Sắp hết (còn ${qtyAvailable} sp)`
-                : `Còn ${qtyAvailable} sản phẩm`}
+                : `Kho còn ${qtyAvailable} sản phẩm`}
             </span>
           </div>
 
-          {variants.length > 0 && (
+          {variantColors.length > 0 && (
+            <div style={{ margin: "14px 0 6px" }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink, #111827)", marginBottom: 8 }}>
+                Màu sắc <span style={{ fontWeight: 400, color: "var(--ink-muted, #64748b)" }}>(thuộc sản phẩm này · từ <code>product_variants</code>)</span>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {variantColors.map((col) => {
+                  const isActive = (selectedColor || variantColors[0]?.name || "").trim().toLowerCase() === col.name.trim().toLowerCase();
+                  return (
+                    <button
+                      key={col.name}
+                      type="button"
+                      onClick={() => {
+                        setSelectedColor(col.name);
+                        const matching = variants.filter(
+                          (v) => String(v.color || product?.colorName || "Mặc định").trim().toLowerCase() === col.name.trim().toLowerCase()
+                        );
+                        const nextVar =
+                          matching.find((v) => v.size === selectedVariant?.size && Number(v.stockQuantity || 0) > 0) ||
+                          matching.find((v) => Number(v.stockQuantity || 0) > 0) ||
+                          matching[0] ||
+                          null;
+                        if (nextVar) {
+                          setSelectedVariant(nextVar);
+                          updateUrlParams(nextVar.size, qty, col.name);
+                        } else {
+                          updateUrlParams(selectedVariant?.size, qty, col.name);
+                        }
+                      }}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: "7px 12px",
+                        borderRadius: 8,
+                        border: isActive ? "1.5px solid #e11d48" : "1px solid #d4d4d8",
+                        background: isActive ? "#fff1f2" : "#ffffff",
+                        color: isActive ? "#be123c" : "#111827",
+                        fontSize: 13,
+                        fontWeight: isActive ? 700 : 500,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 14,
+                          height: 14,
+                          borderRadius: "50%",
+                          background: col.hex,
+                          border: "1px solid rgba(0,0,0,0.18)",
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span>{col.name}</span>
+                      <span style={{ fontSize: 11.5, color: isActive ? "#be123c" : "#64748b", fontWeight: 500 }}>
+                        (còn {col.totalStock})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {visibleVariants.length > 0 && (
             <div style={{ margin: "12px 0 4px" }}>
               <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink-muted, #52525b)", marginBottom: 8 }}>
                 Chọn Size EU <span style={{ fontWeight: 400 }}>(dữ liệu thật từ <code>product_variants</code>)</span>
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {variants.map((v) => {
+                {visibleVariants.map((v) => {
                   const vQty = Number(v.stockQuantity || 0);
                   const active = selectedVariant?.id === v.id;
                   const out = vQty <= 0;
@@ -400,7 +512,7 @@ export default function ProductDetailPage({ onAddToCart }) {
                       disabled={out}
                       onClick={() => {
                         setSelectedVariant(v);
-                        updateUrlParams(v.size, qty);
+                        updateUrlParams(v.size, qty, v.color || selectedColor);
                       }}
                       title={out ? `Size ${v.size} đã hết hàng` : `Còn ${vQty} sản phẩm`}
                       style={{

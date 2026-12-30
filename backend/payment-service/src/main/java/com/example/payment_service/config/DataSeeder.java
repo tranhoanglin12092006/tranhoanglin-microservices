@@ -19,8 +19,11 @@ public class DataSeeder {
                         new PaymentMethod(null, "COD", "Thanh toán khi nhận hàng", true),
                         new PaymentMethod(null, "BANK_TRANSFER", "Chuyển khoản ngân hàng", true),
                         new PaymentMethod(null, "VNPAY", "Ví điện tử VNPay", true),
+                        new PaymentMethod(null, "SEPAY", "Cổng thanh toán SePay (QR / Ngân hàng)", true),
                         new PaymentMethod(null, "MOMO", "Ví điện tử MoMo", true)
                 ));
+            } else if (methodRepository.findByCodeIgnoreCase("SEPAY").isEmpty()) {
+                methodRepository.save(new PaymentMethod(null, "SEPAY", "Cổng thanh toán SePay (QR / Ngân hàng)", true));
             }
         };
     }

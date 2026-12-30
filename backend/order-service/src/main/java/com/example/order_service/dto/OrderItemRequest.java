@@ -13,5 +13,7 @@ public record OrderItemRequest(
         @Min(value = 1, message = "Số lượng phải lớn hơn 0")
         Integer quantity,
 
-        String size
+        String size,
+
+        String color
 ) {}

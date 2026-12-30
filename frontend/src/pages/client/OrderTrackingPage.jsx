@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { orderService } from "../../services/orderService";
 import { productService } from "../../services/productService";
+import { shippingService } from "../../services/shippingService";
 import { formatCurrency, parseImageMeta } from "../../components/ProductCard";
 import { readStoredUser } from "../../components/velox/VeloxAuthModal";
 import VeloxFitImg from "../../components/velox/VeloxFitImg";
@@ -205,13 +206,87 @@ export default function OrderTrackingPage() {
 
   const activeMeta = activeOrder ? getStatusMeta(activeOrder.status) : null;
   const isCancelled = activeOrder && String(activeOrder.status || "").toUpperCase() === "CANCELLED";
+  const [ghnTracking, setGhnTracking] = useState(null);
+  const [ghnLoading, setGhnLoading] = useState(false);
+  const [goshipTracking, setGoshipTracking] = useState(null);
+  const [goshipLoading, setGoshipLoading] = useState(false);
+
+  useEffect(() => {
+    const code = activeOrder?.ghnOrderCode;
+    if (!code) {
+      setGhnTracking(null);
+      return;
+    }
+    let mounted = true;
+    setGhnLoading(true);
+    shippingService
+      .getGhnTracking(code)
+      .then((res) => {
+        if (!mounted) return;
+        setGhnTracking(res?.ok ? res.data : null);
+      })
+      .catch(() => {
+        if (mounted) setGhnTracking(null);
+      })
+      .finally(() => {
+        if (mounted) setGhnLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [activeOrder?.ghnOrderCode]);
+
+  useEffect(() => {
+    const code = activeOrder?.goshipOrderCode;
+    if (!code) {
+      setGoshipTracking(null);
+      return;
+    }
+    let mounted = true;
+    setGoshipLoading(true);
+    shippingService
+      .getGoshipTracking(code)
+      .then((res) => {
+        if (!mounted) return;
+        const d = Array.isArray(res?.data) ? res.data[0] : res?.data;
+        setGoshipTracking(res?.ok && d ? d : null);
+      })
+      .catch(() => {
+        if (mounted) setGoshipTracking(null);
+      })
+      .finally(() => {
+        if (mounted) setGoshipLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [activeOrder?.goshipOrderCode]);
+
+  // Tự động làm mới trạng thái đơn hàng mỗi 30 giây khi đơn chưa kết thúc (không cần bấm F5)
+  useEffect(() => {
+    const id = activeOrder?.id;
+    const st = String(activeOrder?.status || "").toUpperCase();
+    if (!id || st === "CANCELLED" || st === "DELIVERED" || st === "COMPLETED") return undefined;
+    const timer = setInterval(() => {
+      orderService
+        .getById(id)
+        .then((fresh) => {
+          if (!fresh || !fresh.id) return;
+          setActiveOrder((prev) => (prev && prev.id === fresh.id ? fresh : prev));
+          setResults((prev) => prev.map((o) => (o.id === fresh.id ? fresh : o)));
+        })
+        .catch(() => {});
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [activeOrder?.id, activeOrder?.status]);
 
   return (
     <div
       style={{
-        maxWidth: 1080,
-        margin: "0 auto",
-        padding: "36px 20px 64px",
+        width: "100%",
+        maxWidth: 1320,
+        margin: "-16px auto 0",
+        padding: "0 24px 36px",
         minHeight: "70vh",
       }}
     >
@@ -220,9 +295,9 @@ export default function OrderTrackingPage() {
         style={{
           background: "#111111",
           color: "#ffffff",
-          borderRadius: 20,
-          padding: "40px 32px",
-          marginBottom: 28,
+          borderRadius: 16,
+          padding: "26px 28px",
+          marginBottom: 18,
           position: "relative",
           overflow: "hidden",
         }}
@@ -233,31 +308,32 @@ export default function OrderTrackingPage() {
             position: "absolute",
             inset: 0,
             backgroundImage:
-              "radial-gradient(circle at 88% 18%, rgba(255,255,255,0.09), transparent 42%), linear-gradient(120deg, rgba(255,255,255,0.04) 0%, transparent 60%)",
+              "radial-gradient(circle at 90% 20%, rgba(16,185,129,0.2), transparent 44%), radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px)",
+            backgroundSize: "auto, 18px 18px",
             pointerEvents: "none",
           }}
         />
-        <div style={{ position: "relative", maxWidth: 680 }}>
+        <div style={{ position: "relative", maxWidth: 760 }}>
           <div
             style={{
               display: "inline-flex",
               alignItems: "center",
               gap: 8,
-              fontSize: 11.5,
-              fontWeight: 600,
-              letterSpacing: "0.14em",
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: "0.12em",
               textTransform: "uppercase",
-              color: "#a1a1aa",
-              marginBottom: 12,
+              color: "#34d399",
+              marginBottom: 8,
             }}
           >
-            <VeloxIcon name="package" style={{ width: 14, height: 14 }} />
-            <span>Theo dõi vận chuyển trực tiếp</span>
+            <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#34d399", boxShadow: "0 0 0 4px rgba(52,211,153,0.18)" }} />
+            <span>Theo dõi vận chuyển trực tiếp · Tự làm mới 30s</span>
           </div>
           <h1
             style={{
-              margin: "0 0 10px",
-              fontSize: "clamp(26px, 4vw, 38px)",
+              margin: "0 0 8px",
+              fontSize: "clamp(24px, 3vw, 34px)",
               fontWeight: 700,
               letterSpacing: "-0.025em",
               lineHeight: 1.15,
@@ -506,6 +582,117 @@ export default function OrderTrackingPage() {
                 {activeMeta.label}
               </span>
             </div>
+
+            {activeOrder?.ghnOrderCode && (
+              <div
+                style={{
+                  marginTop: 18,
+                  padding: "16px 18px",
+                  borderRadius: 12,
+                  background: "#f0fdf4",
+                  border: "1px solid #bbf7d0",
+                  fontSize: 13.5,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+                  <strong style={{ color: "#14532d" }}>
+                    Hành trình GHN trực tiếp · Mã vận đơn:{" "}
+                    <span className="mono">{activeOrder.ghnOrderCode}</span>
+                  </strong>
+                  {ghnTracking?.status && (
+                    <span style={{ padding: "2px 10px", borderRadius: 999, background: "#16a34a", color: "#fff", fontSize: 11.5, fontWeight: 700 }}>
+                      {String(ghnTracking.status).toUpperCase()}
+                    </span>
+                  )}
+                </div>
+                {ghnLoading ? (
+                  <div style={{ color: "#166534" }}>Đang tải hành trình trực tiếp từ GHN Sandbox...</div>
+                ) : ghnTracking ? (
+                  <div style={{ color: "#166534", display: "grid", gap: 4 }}>
+                    {ghnTracking.to_address && (
+                      <div>Địa chỉ giao GHN: <strong>{ghnTracking.to_address}</strong></div>
+                    )}
+                    {(ghnTracking.leadtime || ghnTracking.expected_delivery_time) && (
+                      <div>
+                        Dự kiến giao:{" "}
+                        <strong className="mono">
+                          {new Date(ghnTracking.leadtime || ghnTracking.expected_delivery_time).toLocaleString("vi-VN")}
+                        </strong>
+                      </div>
+                    )}
+                    {Array.isArray(ghnTracking.log) && ghnTracking.log.length > 0 && (
+                      <div style={{ marginTop: 8, borderTop: "1px solid #bbf7d0", paddingTop: 8, display: "grid", gap: 4 }}>
+                        {ghnTracking.log.map((entry, idx) => (
+                          <div key={idx} style={{ fontSize: 12.5 }}>
+                            • <strong>{String(entry.status || "").toUpperCase()}</strong>{" "}
+                            {entry.updated_date ? `— ${new Date(entry.updated_date).toLocaleString("vi-VN")}` : ""}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div style={{ color: "#166534" }}>
+                    Đã tạo vận đơn trên GHN Sandbox (đang chờ shipper lấy hàng).
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeOrder?.goshipOrderCode && (
+              <div
+                style={{
+                  marginTop: 14,
+                  padding: "16px 18px",
+                  borderRadius: 12,
+                  background: "#f0f9ff",
+                  border: "1px solid #bae6fd",
+                  fontSize: 13.5,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+                  <strong style={{ color: "#0c4a6e" }}>
+                    Hành trình Goship trực tiếp · Mã vận đơn:{" "}
+                    <span className="mono">{activeOrder.goshipOrderCode}</span>
+                  </strong>
+                  {goshipTracking?.status_text && (
+                    <span style={{ padding: "2px 10px", borderRadius: 999, background: "#0284c7", color: "#fff", fontSize: 11.5, fontWeight: 700 }}>
+                      {goshipTracking.status_text}
+                    </span>
+                  )}
+                </div>
+                {goshipLoading ? (
+                  <div style={{ color: "#0369a1" }}>Đang tải hành trình trực tiếp từ Goship Sandbox...</div>
+                ) : goshipTracking ? (
+                  <div style={{ color: "#0369a1", display: "grid", gap: 4 }}>
+                    {goshipTracking.carrier_name && (
+                      <div>Đơn vị vận chuyển: <strong>{goshipTracking.carrier_name}</strong></div>
+                    )}
+                    {goshipTracking.expected_delivery_date && (
+                      <div>Dự kiến giao: <strong>{goshipTracking.expected_delivery_date}</strong></div>
+                    )}
+                    {goshipTracking.total_fee != null && (
+                      <div>Phí vận chuyển: <strong>{formatCurrency(goshipTracking.total_fee)}</strong></div>
+                    )}
+                    {Array.isArray(goshipTracking.history) && goshipTracking.history.length > 0 && (
+                      <div style={{ marginTop: 8, borderTop: "1px solid #bae6fd", paddingTop: 8, display: "grid", gap: 4 }}>
+                        {goshipTracking.history.map((entry, idx) => (
+                          <div key={idx} style={{ fontSize: 12.5 }}>
+                            • <strong>{entry.status_text || entry.status}</strong>{" "}
+                            {entry.updated_at ? `— ${entry.updated_at}` : ""}
+                            {entry.status_desc ? <div style={{ color: "#0284c7", fontSize: 11.5, paddingLeft: 10 }}>{entry.status_desc}</div> : null}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div style={{ color: "#0369a1" }}>
+                    Đã tạo vận đơn trên Goship Sandbox ({activeOrder.goshipOrderCode}).
+                  </div>
+                )}
+              </div>
+            )}
 
             {isCancelled ? (
               <div

@@ -125,6 +125,8 @@ const NAV_GROUPS = [
     label: "Vận hành & Hệ thống",
     items: [
       { to: "/admin/orders", icon: "orders", text: "Đơn hàng" },
+      { to: "/admin/tra-cuoc", icon: "orders", text: "Tra cước đa hãng" },
+      { to: "/admin/shipping", icon: "orders", text: "Đối soát COD" },
       { to: "/admin/payments", icon: "payments", text: "Thanh toán" },
       { to: "/admin/promotions", icon: "promotions", text: "Khuyến mãi" },
       { to: "/admin/users", icon: "users", text: "Người dùng & Quyền" },
@@ -142,6 +144,8 @@ const PAGE_TITLES = {
   "/admin/brands": "Thương hiệu",
   "/admin/inventories": "Kho hàng",
   "/admin/orders": "Quản lý đơn hàng",
+  "/admin/tra-cuoc": "Tra cước đa hãng",
+  "/admin/shipping": "Vận chuyển & Đối soát COD",
   "/admin/payments": "Thanh toán",
   "/admin/promotions": "Khuyến mãi",
   "/admin/users": "Người dùng & Quyền",

@@ -61,7 +61,9 @@ public class OrderNotificationConsumer {
         NotificationResponse saved = notificationService.create(request, event.eventId());
         log.info("Đã lưu thông báo #{} cho đơn hàng #{} (eventId={})", saved.id(), saved.orderId(), event.eventId());
 
-        // Gửi email xác nhận đơn hàng tự động qua Gmail SMTP (bất đồng bộ)
-        gmailSmtpService.sendOrderConfirmationAsync(event);
+        // Chỉ gửi email khi channel khác IN_APP (tránh spam Gmail từ nhắc nhở định kỳ của OrderScheduler)
+        if (!"IN_APP".equalsIgnoreCase(event.channel())) {
+            gmailSmtpService.sendOrderConfirmationAsync(event);
+        }
     }
 }

@@ -101,7 +101,7 @@ export default function ContactAdminPage() {
         originalMessage: selected.message || "",
         replyMessage: replyMessage.trim(),
       });
-      // Ghi nhận nhật ký hoạt động gửi email phản hồi vào notification-service (:8088)
+      // Ghi nhận nhật ký hoạt động gửi email phản hồi vào notification-service (:8089)
       await notificationService
         .create({
           customerId: 1,
@@ -128,7 +128,7 @@ export default function ContactAdminPage() {
       setReplyMessage("");
       await loadContacts();
     } catch (err) {
-      setError(extractErrorMessage(err, "Không thể gửi email phản hồi. Vui lòng kiểm tra Notification Service (:8088)."));
+      setError(extractErrorMessage(err, "Không thể gửi email phản hồi. Vui lòng kiểm tra Notification Service (:8089)."));
     } finally {
       setSendingReply(false);
     }

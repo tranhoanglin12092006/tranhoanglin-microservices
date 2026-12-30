@@ -6,13 +6,16 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $jvmOpts = "-Xms64m -Xmx192m -XX:TieredStopAtLevel=1 -Dspring.jmx.enabled=false"
 
 $services = @(
-    @{ Name = "product-service"; Port = 8081 },
-    @{ Name = "order-service"; Port = 8082 },
-    @{ Name = "user-service"; Port = 8083 },
-    @{ Name = "inventory-service"; Port = 8084 },
-    @{ Name = "payment-service"; Port = 8085 },
-    @{ Name = "promotion-service"; Port = 8087 },
-    @{ Name = "notification-service"; Port = 8088 }
+    @{ Name = "discovery-server"; Port = 8761; Wait = 8 },
+    @{ Name = "config-server"; Port = 8888; Wait = 6 },
+    @{ Name = "product-service"; Port = 8081; Wait = 2 },
+    @{ Name = "order-service"; Port = 8082; Wait = 2 },
+    @{ Name = "user-service"; Port = 8083; Wait = 2 },
+    @{ Name = "inventory-service"; Port = 8084; Wait = 2 },
+    @{ Name = "payment-service"; Port = 8085; Wait = 2 },
+    @{ Name = "promotion-service"; Port = 8087; Wait = 2 },
+    @{ Name = "notification-service"; Port = 8089; Wait = 2 },
+    @{ Name = "api-gateway"; Port = 8080; Wait = 2 }
 )
 
 if ($Only.Count -gt 0) {
@@ -51,7 +54,7 @@ foreach ($svc in $services) {
 
     Start-Process -FilePath "powershell.exe" -ArgumentList "-NoExit", "-Command", $cmd -WindowStyle Minimized
     Write-Host " [OK]   $($svc.Name) (Port $($svc.Port)) - che do: $mode" -ForegroundColor Green
-    Start-Sleep -Seconds 2
+    Start-Sleep -Seconds $svc.Wait
 }
 
 $frontendPath = Join-Path $root "frontend"

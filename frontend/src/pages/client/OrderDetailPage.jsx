@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { orderService } from "../../services/orderService";
 import { productService } from "../../services/productService";
+import { paymentService } from "../../services/paymentService";
+import { shippingService } from "../../services/shippingService";
 import { formatCurrency, parseImageMeta } from "../../components/ProductCard";
 import { readStoredUser } from "../../components/velox/VeloxAuthModal";
 import VeloxFitImg from "../../components/velox/VeloxFitImg";
@@ -44,11 +46,13 @@ export default function OrderDetailPage() {
 
   const [order, setOrder] = useState(location.state?.order || null);
   const [productsMap, setProductsMap] = useState({});
+  const [paymentInfo, setPaymentInfo] = useState(null);
   const [loading, setLoading] = useState(!location.state?.order);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [actionMsg, setActionMsg] = useState({ type: "", text: "" });
+  const [carrierTracking, setCarrierTracking] = useState({ loading: false, carrier: "", code: "", data: null });
 
   // Chỉ cuộn lên đầu 1 lần duy nhất khi mở đơn hàng mới
   useEffect(() => {
@@ -70,12 +74,21 @@ export default function OrderDetailPage() {
       try {
         if (!hasInitialOrder) setLoading(true);
         setError("");
-        const [orderRes, allProducts] = await Promise.all([
+        const [orderRes, allProducts, allPayments] = await Promise.all([
           orderService.getById(id),
           productService.getAll().catch(() => []),
+          paymentService.getAll().catch(() => []),
         ]);
         if (!mounted) return;
         if (orderRes) setOrder(orderRes);
+        if (Array.isArray(allPayments)) {
+          const matches = allPayments.filter((p) => Number(p.orderId) === Number(id));
+          const picked =
+            matches.find((p) => String(p.status || "").toUpperCase() === "PAID") ||
+            matches.sort((a, b) => Number(b.id) - Number(a.id))[0] ||
+            null;
+          setPaymentInfo(picked);
+        }
         if (Array.isArray(allProducts)) {
           const map = {};
           allProducts.forEach((p) => {
@@ -96,6 +109,51 @@ export default function OrderDetailPage() {
       mounted = false;
     };
   }, [id, userId, navigate]);
+
+  // Tự động làm mới trạng thái đơn hàng mỗi 30 giây khi đơn chưa kết thúc
+  useEffect(() => {
+    const oid = order?.id;
+    const st = String(order?.status || "").toUpperCase();
+    if (!oid || st === "CANCELLED" || st === "DELIVERED" || st === "COMPLETED") return undefined;
+    const timer = setInterval(() => {
+      orderService
+        .getById(oid)
+        .then((fresh) => {
+          if (fresh?.id) setOrder(fresh);
+        })
+        .catch(() => {});
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [order?.id, order?.status]);
+
+  // Tải hành trình giao hàng live từ Goship / GHN
+  useEffect(() => {
+    const gsCode = order?.goshipOrderCode;
+    const ghnCode = order?.ghnOrderCode;
+    if (!gsCode && !ghnCode) {
+      setCarrierTracking({ loading: false, carrier: "", code: "", data: null });
+      return undefined;
+    }
+    let mounted = true;
+    const carrier = gsCode ? "GOSHIP" : "GHN";
+    const code = gsCode || ghnCode;
+    setCarrierTracking({ loading: true, carrier, code, data: null });
+    const req = gsCode
+      ? shippingService.getGoshipTracking(gsCode)
+      : shippingService.getGhnTracking(ghnCode);
+    req
+      .then((res) => {
+        if (!mounted) return;
+        const d = gsCode ? (Array.isArray(res?.data) ? res.data[0] : res?.data) : res?.data;
+        setCarrierTracking({ loading: false, carrier, code, data: res?.ok && d ? d : null });
+      })
+      .catch(() => {
+        if (mounted) setCarrierTracking({ loading: false, carrier, code, data: null });
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [order?.goshipOrderCode, order?.ghnOrderCode]);
 
   const items = useMemo(() => {
     if (Array.isArray(order?.items)) return order.items;
@@ -269,6 +327,73 @@ export default function OrderDetailPage() {
         </div>
       )}
 
+      {(order?.goshipOrderCode || order?.ghnOrderCode) && (
+        <section
+          className="od-card"
+          style={{
+            marginTop: 14,
+            background: carrierTracking.carrier === "GOSHIP" ? "#f0f9ff" : "#f0fdf4",
+            borderColor: carrierTracking.carrier === "GOSHIP" ? "#bae6fd" : "#bbf7d0",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+            <strong style={{ fontSize: 14 }}>
+              Hành trình {order?.goshipOrderCode ? "Goship" : "GHN"} trực tiếp · Mã vận đơn:{" "}
+              <span className="mono">{order?.goshipOrderCode || order?.ghnOrderCode}</span>
+            </strong>
+            {(carrierTracking.data?.status_text || carrierTracking.data?.status) && (
+              <span
+                style={{
+                  padding: "2px 10px",
+                  borderRadius: 999,
+                  background: order?.goshipOrderCode ? "#0284c7" : "#16a34a",
+                  color: "#fff",
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                }}
+              >
+                {carrierTracking.data.status_text || String(carrierTracking.data.status).toUpperCase()}
+              </span>
+            )}
+          </div>
+          {carrierTracking.loading ? (
+            <div style={{ fontSize: 13, color: "#475569" }}>Đang tải hành trình từ hãng vận chuyển...</div>
+          ) : carrierTracking.data ? (
+            <div style={{ fontSize: 13, color: "#334155", display: "grid", gap: 4 }}>
+              {carrierTracking.data.carrier_name && (
+                <div>Đơn vị vận chuyển: <strong>{carrierTracking.data.carrier_name}</strong></div>
+              )}
+              {carrierTracking.data.expected_delivery_date && (
+                <div>Dự kiến giao: <strong>{carrierTracking.data.expected_delivery_date}</strong></div>
+              )}
+              {Array.isArray(carrierTracking.data.history) && carrierTracking.data.history.length > 0 && (
+                <div style={{ marginTop: 6, borderTop: "1px solid #bae6fd", paddingTop: 6, display: "grid", gap: 4 }}>
+                  {carrierTracking.data.history.map((h, i) => (
+                    <div key={i} style={{ fontSize: 12.5 }}>
+                      • <strong>{h.status_text || h.status}</strong> {h.updated_at ? `— ${h.updated_at}` : ""}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {Array.isArray(carrierTracking.data.log) && carrierTracking.data.log.length > 0 && (
+                <div style={{ marginTop: 6, borderTop: "1px solid #bbf7d0", paddingTop: 6, display: "grid", gap: 4 }}>
+                  {carrierTracking.data.log.map((h, i) => (
+                    <div key={i} style={{ fontSize: 12.5 }}>
+                      • <strong>{String(h.status || "").toUpperCase()}</strong>{" "}
+                      {h.updated_date ? `— ${new Date(h.updated_date).toLocaleString("vi-VN")}` : ""}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div style={{ fontSize: 13, color: "#475569" }}>
+              Đơn đã được đẩy sang đơn vị vận chuyển. Hệ thống tự động cập nhật trạng thái mỗi 30 giây.
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Bố cục 2 cột: Sản phẩm & Thông tin / Tổng tiền */}
       <div className="od-grid">
         <section className="od-card">
@@ -342,7 +467,42 @@ export default function OrderDetailPage() {
               </div>
               <div>
                 <span>Phương thức thanh toán</span>
-                <strong>{order.paymentMethod || "COD (Thanh toán khi nhận hàng)"}</strong>
+                <strong>
+                  {(() => {
+                    const code = String(paymentInfo?.paymentMethodCode || order.paymentMethod || "").toUpperCase();
+                    if (code === "SEPAY") return "SePay (VietQR / Ngân hàng)";
+                    if (code === "VNPAY") return "VNPay (ATM / QR / Thẻ nội địa)";
+                    if (code === "MOMO") return "Ví điện tử MoMo";
+                    if (code === "BANK_TRANSFER") return "Chuyển khoản ngân hàng";
+                    return paymentInfo?.paymentMethodName || order.paymentMethod || "COD (Thanh toán khi nhận hàng)";
+                  })()}
+                  {paymentInfo?.status && (
+                    <span
+                      style={{
+                        marginLeft: 8,
+                        fontSize: 11,
+                        padding: "2px 8px",
+                        borderRadius: 999,
+                        fontWeight: 600,
+                        background: String(paymentInfo.status).toUpperCase() === "PAID" ? "#dcfce7" : "#fef3c7",
+                        color: String(paymentInfo.status).toUpperCase() === "PAID" ? "#15803d" : "#92400e",
+                      }}
+                    >
+                      {String(paymentInfo.status).toUpperCase() === "PAID"
+                        ? "Đã thanh toán"
+                        : String(paymentInfo.status).toUpperCase() === "CANCELLED"
+                          ? "Đã hủy"
+                          : String(paymentInfo.status).toUpperCase() === "FAILED"
+                            ? "Thất bại"
+                            : "Chờ thanh toán"}
+                    </span>
+                  )}
+                </strong>
+                {paymentInfo?.transactionCode && (
+                  <div className="mono" style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
+                    Mã GD: {paymentInfo.transactionCode}
+                  </div>
+                )}
               </div>
             </div>
           </section>

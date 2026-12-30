@@ -13,6 +13,8 @@ public record OrderResponse(
         String customerName,
         String shippingAddress,
         String phone,
+        String ghnOrderCode,
+        String goshipOrderCode,
         List<OrderItemSummary> items
 ) {
     public record OrderItemSummary(
@@ -21,6 +23,7 @@ public record OrderResponse(
             String productName,
             Integer quantity,
             BigDecimal unitPrice,
-            String size
+            String size,
+            String color
     ) {}
 }

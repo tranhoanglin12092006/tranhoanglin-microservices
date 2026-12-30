@@ -40,6 +40,10 @@ public class OrderItem {
     @Column(name = "size", length = 30)
     private String size;
 
+    @Nationalized
+    @Column(name = "color", length = 60, columnDefinition = "nvarchar(60)")
+    private String color;
+
     @Column(name = "unit_price", precision = 18, scale = 2, nullable = false)
     private BigDecimal unitPrice;
 }

@@ -1,4 +1,4 @@
-$ports = @(5173, 8081, 8082, 8083, 8084, 8085, 8087, 8088)
+$ports = @(5173, 8081, 8082, 8083, 8084, 8085, 8087, 8089)
 
 Write-Host "Dang tat tat ca Microservices & Frontend..." -ForegroundColor Cyan
 

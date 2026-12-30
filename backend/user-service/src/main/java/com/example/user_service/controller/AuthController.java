@@ -29,6 +29,12 @@ public class AuthController {
         return userService.login(request);
     }
 
+    @PostMapping("/google")
+    public AuthResponse googleAuth(@RequestBody java.util.Map<String, String> body) {
+        String credential = body.getOrDefault("credential", "");
+        return userService.loginWithGoogle(credential);
+    }
+
     @PostMapping("/forgot-password")
     public ResponseEntity<java.util.Map<String, String>> forgotPassword(@RequestBody java.util.Map<String, String> body) {
         userService.sendPasswordResetOtp(body.getOrDefault("email", ""));

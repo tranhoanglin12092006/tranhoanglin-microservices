@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
         name = "product_variants",
-        uniqueConstraints = @UniqueConstraint(name = "uk_product_size", columnNames = {"product_id", "size"})
+        uniqueConstraints = @UniqueConstraint(name = "uk_product_size_color", columnNames = {"product_id", "size", "color"})
 )
 @Getter
 @Setter
@@ -29,6 +29,12 @@ public class ProductVariant {
 
     @Column(name = "size", length = 20, nullable = false)
     private String size;
+
+    @Column(name = "color", length = 60)
+    private String color;
+
+    @Column(name = "color_hex", length = 20)
+    private String colorHex;
 
     @Column(name = "sku", length = 60, unique = true)
     private String sku;

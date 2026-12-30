@@ -2,6 +2,7 @@ package com.example.order_service.client;
 
 import com.example.order_service.dto.NotificationRequest;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -11,7 +12,7 @@ public class NotificationClient {
     private final RestClient restClient;
 
     public NotificationClient(
-            RestClient.Builder builder,
+            @LoadBalanced RestClient.Builder builder,
             @Value("${services.notification.url}") String url
     ) {
         this.restClient = builder.baseUrl(url).build();

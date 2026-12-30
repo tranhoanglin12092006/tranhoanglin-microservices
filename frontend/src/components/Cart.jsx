@@ -100,10 +100,11 @@ export default function Cart({
       ) : (
         <>
           <div className="cart-items" style={{ maxHeight: 300, gap: 10 }}>
-            {items.map((item) => {
+            {items.map((item, idx) => {
               const imgShoe = parseImageMeta(item);
+              const itemColor = item.color || item.colorName || "";
               return (
-                <div key={item.id} className="cart-item" style={{ alignItems: "center", gap: 10 }}>
+                <div key={`${item.id}-${item.size || ""}-${itemColor}-${idx}`} className="cart-item" style={{ alignItems: "center", gap: 10 }}>
                   <div
                     className="c-thumb"
                     style={{ width: 60, height: 48, padding: 4, flexShrink: 0 }}
@@ -127,6 +128,27 @@ export default function Cart({
                     >
                       {item.name}
                     </div>
+                    {(itemColor || item.size) && (
+                      <div style={{ fontSize: 11.5, color: "var(--ink-muted, #64748b)", marginTop: 2, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        {itemColor && (
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                            {item.swatchHex && (
+                              <span
+                                style={{
+                                  width: 10,
+                                  height: 10,
+                                  borderRadius: "50%",
+                                  background: item.swatchHex,
+                                  border: "1px solid rgba(0,0,0,0.18)",
+                                }}
+                              />
+                            )}
+                            Màu: {itemColor}
+                          </span>
+                        )}
+                        {item.size && <span>· Size EU {item.size}</span>}
+                      </div>
+                    )}
                     <div className="c-price" style={{ fontSize: 12.5, marginTop: 2 }}>
                       {formatCurrency(item.price)}
                     </div>

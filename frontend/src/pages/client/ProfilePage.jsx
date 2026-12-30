@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { userService } from "../../services/userService";
 import { orderService } from "../../services/orderService";
+import { paymentService } from "../../services/paymentService";
 import { readStoredUser, writeStoredUser } from "../../components/velox/VeloxAuthModal";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 import { formatCurrency } from "../../components/ProductCard";
@@ -63,6 +64,25 @@ export default function ProfilePage() {
 
   // State tab Lịch sử đơn hàng
   const [orders, setOrders] = useState([]);
+  const [paymentsMap, setPaymentsMap] = useState({});
+
+  useEffect(() => {
+    paymentService
+      .getAll()
+      .then((list) => {
+        if (!Array.isArray(list)) return;
+        const map = {};
+        list.forEach((p) => {
+          const oid = Number(p.orderId);
+          if (!oid) return;
+          if (!map[oid] || String(p.status).toUpperCase() === "PAID") {
+            map[oid] = p;
+          }
+        });
+        setPaymentsMap(map);
+      })
+      .catch(() => {});
+  }, []);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersSource, setOrdersSource] = useState("api"); // "api" | "local"
   const [ordersNote, setOrdersNote] = useState("");
@@ -157,8 +177,12 @@ export default function ProfilePage() {
       }
     }
     loadOrders();
+    const timer = setInterval(() => {
+      if (mounted) loadOrders();
+    }, 30000);
     return () => {
       mounted = false;
+      clearInterval(timer);
     };
   }, [tab, user?.id]);
 
@@ -344,17 +368,30 @@ export default function ProfilePage() {
               {profileMsg.text && (
                 <div className={`auth-alert auth-alert-${profileMsg.type}`}>{profileMsg.text}</div>
               )}
-              <form onSubmit={handleUpdateProfile} className="auth-form" style={{ maxWidth: 520 }}>
-                <div className="auth-field">
-                  <label htmlFor="profFullName">Họ và tên</label>
-                  <input
-                    id="profFullName"
-                    type="text"
-                    value={profileForm.fullName}
-                    onChange={(e) => setProfileForm((p) => ({ ...p, fullName: e.target.value }))}
-                    placeholder="Nguyễn Văn A"
-                    required
-                  />
+              <form onSubmit={handleUpdateProfile} className="auth-form" style={{ gap: 14 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
+                  <div className="auth-field">
+                    <label htmlFor="profFullName">Họ và tên</label>
+                    <input
+                      id="profFullName"
+                      type="text"
+                      value={profileForm.fullName}
+                      onChange={(e) => setProfileForm((p) => ({ ...p, fullName: e.target.value }))}
+                      placeholder="Nguyễn Văn A"
+                      required
+                    />
+                  </div>
+                  <div className="auth-field">
+                    <label htmlFor="profPhone">Số điện thoại</label>
+                    <input
+                      id="profPhone"
+                      type="tel"
+                      value={profileForm.phone}
+                      onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))}
+                      placeholder="0912345678"
+                      required
+                    />
+                  </div>
                 </div>
                 <div className="auth-field">
                   <label htmlFor="profEmail">Email</label>
@@ -368,17 +405,6 @@ export default function ProfilePage() {
                   />
                 </div>
                 <div className="auth-field">
-                  <label htmlFor="profPhone">Số điện thoại</label>
-                  <input
-                    id="profPhone"
-                    type="tel"
-                    value={profileForm.phone}
-                    onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))}
-                    placeholder="0912345678"
-                    required
-                  />
-                </div>
-                <div className="auth-field">
                   <label htmlFor="profAddress">Địa chỉ giao hàng mặc định (tùy chọn)</label>
                   <input
                     id="profAddress"
@@ -388,7 +414,7 @@ export default function ProfilePage() {
                     placeholder="VD: 88 Nguyễn Huệ, P. Bến Nghé, Quận 1, TP.HCM"
                   />
                 </div>
-                <button type="submit" className="auth-submit-btn" style={{ maxWidth: 240 }} disabled={savingProfile}>
+                <button type="submit" className="auth-submit-btn" style={{ maxWidth: 220, height: 42 }} disabled={savingProfile}>
                   {savingProfile ? "Đang lưu..." : "Lưu thay đổi"}
                 </button>
               </form>
@@ -487,17 +513,58 @@ export default function ProfilePage() {
                           <div className="prof-order-top">
                             <strong className="mono">{orderCodeOf(order)}</strong>
                             <span className={`prof-status tone-${st.tone}`}>{st.label}</span>
+                            {order.ghnOrderCode && (
+                              <span
+                                className="mono"
+                                style={{
+                                  fontSize: 11,
+                                  padding: "2px 7px",
+                                  borderRadius: 999,
+                                  background: "#f0fdf4",
+                                  color: "#15803d",
+                                  border: "1px solid #bbf7d0",
+                                  fontWeight: 600,
+                                }}
+                              >
+                                GHN: {order.ghnOrderCode}
+                              </span>
+                            )}
+                            {order.goshipOrderCode && (
+                              <span
+                                className="mono"
+                                style={{
+                                  fontSize: 11,
+                                  padding: "2px 7px",
+                                  borderRadius: 999,
+                                  background: "#f0f9ff",
+                                  color: "#0369a1",
+                                  border: "1px solid #bae6fd",
+                                  fontWeight: 600,
+                                }}
+                              >
+                                Goship: {order.goshipOrderCode}
+                              </span>
+                            )}
                           </div>
                           <div className="prof-order-meta">
                             <span>{orderDateOf(order)}</span>
                             <span>·</span>
                             <span>{items.length} sản phẩm</span>
-                            {order.paymentMethod && (
-                              <>
-                                <span>·</span>
-                                <span>{order.paymentMethod}</span>
-                              </>
-                            )}
+                            {(() => {
+                              const p = paymentsMap[Number(order.id)];
+                              const code = String(p?.paymentMethodCode || order.paymentMethod || "").toUpperCase();
+                              if (!code) return null;
+                              const isPaid = String(p?.status || "").toUpperCase() === "PAID";
+                              return (
+                                <>
+                                  <span>·</span>
+                                  <span style={{ fontWeight: 600, color: isPaid ? "#15803d" : "inherit" }}>
+                                    {code}
+                                    {isPaid ? " (Đã thanh toán)" : ""}
+                                  </span>
+                                </>
+                              );
+                            })()}
                           </div>
                         </div>
                         <div className="prof-order-right">

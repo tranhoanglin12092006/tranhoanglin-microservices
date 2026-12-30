@@ -16,6 +16,7 @@ export const userService = {
   },
   login: async (data) => (await userApi.post("/auth/login", data)).data,
   register: async (data) => (await userApi.post("/auth/register", data)).data,
+  googleLogin: async (credential) => (await userApi.post("/auth/google", { credential })).data,
   forgotPassword: async (email) => (await userApi.post("/auth/forgot-password", { email })).data,
   resetPassword: async (data) => (await userApi.post("/auth/reset-password", data)).data,
 };

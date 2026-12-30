@@ -189,7 +189,7 @@ export default function HeaderActivityBell() {
             <div>
               <div style={{ fontWeight: 700, fontSize: 14.5 }}>Nhật ký &amp; Thông báo</div>
               <div style={{ fontSize: 11.5, color: "#71717a" }}>
-                {isStaff ? "Hoạt động toàn hệ thống (:8088)" : "Cập nhật đơn hàng & email của bạn"}
+                {isStaff ? "Hoạt động toàn hệ thống (:8089)" : "Cập nhật đơn hàng & email của bạn"}
               </div>
             </div>
             {unreadCount > 0 && (

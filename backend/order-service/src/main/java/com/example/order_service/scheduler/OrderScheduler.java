@@ -26,9 +26,9 @@ public class OrderScheduler {
     }
 
     /**
-     * Tác vụ định kỳ mỗi 5 phút: kiểm tra đơn hàng PENDING và gửi nhắc nhở qua RabbitMQ.
+     * Tác vụ định kỳ mỗi 1 giờ: kiểm tra đơn hàng PENDING và gửi nhắc nhở qua RabbitMQ.
      */
-    @Scheduled(fixedDelay = 300000, initialDelay = 60000)
+    @Scheduled(fixedDelay = 3600000, initialDelay = 300000)
     public void remindPendingOrders() {
         long pendingCount = orderRepository.countByStatusIgnoreCase(OrderConstants.STATUS_PENDING);
         if (pendingCount == 0) {

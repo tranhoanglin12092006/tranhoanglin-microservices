@@ -17,6 +17,9 @@ import OrderDetailPage from "../pages/client/OrderDetailPage";
 import OrderTrackingPage from "../pages/client/OrderTrackingPage";
 import WishlistPage from "../pages/client/WishlistPage";
 import VnpayReturnPage from "../pages/client/VnpayReturnPage";
+import SepayReturnPage from "../pages/client/SepayReturnPage";
+import ShippingRatePage from "../pages/client/ShippingRatePage";
+import ShippingReconcilePage from "../pages/admin/ShippingReconcilePage";
 import DashboardPage from "../pages/admin/DashboardPage";
 import CategoryAdminPage from "../pages/admin/CategoryAdminPage";
 import BrandAdminPage from "../pages/admin/BrandAdminPage";
@@ -91,6 +94,8 @@ export default function AppRoutes({
         <Route path="/track-order" element={<OrderTrackingPage />} />
         <Route path="/wishlist" element={<WishlistPage onAddToCart={onAddToCart} />} />
         <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
+        <Route path="/payment/sepay-return" element={<SepayReturnPage />} />
+        <Route path="/tra-cuoc" element={<ShippingRatePage />} />
       </Route>
 
       <Route
@@ -106,6 +111,8 @@ export default function AppRoutes({
         <Route path="brands" element={<BrandAdminPage />} />
         <Route path="products" element={<ProductAdminPage />} />
         <Route path="orders" element={<OrderAdminPage />} />
+        <Route path="tra-cuoc" element={<ShippingRatePage />} />
+        <Route path="shipping" element={<ShippingReconcilePage />} />
         <Route path="users" element={<UserAdminPage />} />
         <Route path="inventories" element={<InventoryAdminPage />} />
         <Route path="payments" element={<PaymentAdminPage />} />

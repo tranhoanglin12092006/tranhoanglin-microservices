@@ -49,19 +49,28 @@ export function saveProductsCart(user, items, notify = false) {
   }
 }
 
+// Tạo khóa duy nhất theo (productId, size, color) để cùng 1 giày nhưng khác màu/size tách thành 2 dòng riêng
+export function getCartItemKey(item) {
+  const pid = Number(item?.id ?? item?.productId ?? 0);
+  const sz = item?.size != null ? String(item.size).trim().toUpperCase() : "";
+  const col = item?.color || item?.colorName ? String(item.color || item.colorName).trim().toLowerCase() : "";
+  return `${pid}__${sz}__${col}`;
+}
+
 // Đồng bộ 1 item (thêm/tăng/giảm/xóa) vào giỏ hàng dùng chung velox_cart_products_id_<userId>
 export function upsertSharedProductItem(user, product, nextQty) {
   if (!user || !product?.id) return;
   const current = loadProductsCart(user);
   const pid = Number(product.id);
+  const targetKey = getCartItemKey(product);
   let next;
   if (nextQty <= 0) {
-    next = current.filter((it) => Number(it.id) !== pid);
+    next = current.filter((it) => getCartItemKey(it) !== targetKey);
   } else {
-    const existing = current.find((it) => Number(it.id) === pid);
+    const existing = current.find((it) => getCartItemKey(it) === targetKey);
     if (existing) {
       next = current.map((it) =>
-        Number(it.id) === pid ? { ...it, ...product, id: pid, quantity: nextQty } : it
+        getCartItemKey(it) === targetKey ? { ...it, ...product, id: pid, quantity: nextQty } : it
       );
     } else {
       next = [...current, { ...product, id: pid, quantity: nextQty }];

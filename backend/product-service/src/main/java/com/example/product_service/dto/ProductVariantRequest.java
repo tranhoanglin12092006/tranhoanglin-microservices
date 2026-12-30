@@ -19,5 +19,11 @@ public record ProductVariantRequest(
         @Min(value = 0, message = "Tồn kho phải >= 0")
         Integer stockQuantity,
 
-        Boolean active
+        Boolean active,
+
+        @Size(max = 60, message = "Tên màu tối đa 60 ký tự")
+        String color,
+
+        @Size(max = 20, message = "Mã màu tối đa 20 ký tự")
+        String colorHex
 ) {}
