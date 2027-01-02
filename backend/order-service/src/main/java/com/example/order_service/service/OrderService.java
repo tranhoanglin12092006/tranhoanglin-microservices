@@ -385,6 +385,58 @@ public class OrderService {
         return toResponse(saved);
     }
 
+    /**
+     * Xử lý sự kiện thanh toán VNPay / SePay từ payment-service qua RabbitMQ.
+     * - PAID + đơn đang PENDING → tự động xác nhận đơn sang CONFIRMED và bắn thông báo.
+     * - FAILED / CANCELLED → giữ nguyên đơn để khách có thể thanh toán lại, chỉ gửi thông báo IN_APP.
+     * - An toàn idempotent nếu đơn đã được xác nhận hoặc đã giao/hủy.
+     */
+    @Transactional
+    public OrderResponse applyPaymentStatusEvent(
+            Long orderId,
+            String provider,
+            String paymentStatus,
+            String transactionCode,
+            String detailMessage) {
+        Order existing = findOrThrow(orderId);
+        String oldStatus = existing.getStatus() == null ? OrderConstants.STATUS_PENDING : existing.getStatus().trim().toUpperCase();
+        String pStatus = paymentStatus == null ? "" : paymentStatus.trim().toUpperCase();
+        String providerLabel = (provider == null || provider.isBlank()) ? "PAYMENT" : provider.trim().toUpperCase();
+        String txnInfo = (transactionCode != null && !transactionCode.isBlank()) ? " (Mã GD: " + transactionCode + ")" : "";
+
+        if ("PAID".equals(pStatus)) {
+            if (OrderConstants.STATUS_PENDING.equals(oldStatus)) {
+                existing.setStatus("CONFIRMED");
+                Order saved = repository.save(existing);
+                sendOrderNotificationAfterCommit(new OrderNotificationEvent(
+                        saved.getCustomerId(),
+                        saved.getId(),
+                        OrderConstants.NOTIF_TYPE_ORDER_STATUS,
+                        OrderConstants.NOTIF_CHANNEL_EMAIL,
+                        "Thanh toán " + providerLabel + " thành công đơn #" + saved.getId(),
+                        "Đơn hàng #" + saved.getId() + " đã thanh toán qua " + providerLabel + txnInfo + " và được tự động xác nhận (CONFIRMED)."
+                ));
+                return toResponse(saved);
+            }
+            return toResponse(existing);
+        }
+
+        if ("FAILED".equals(pStatus) || "CANCELLED".equals(pStatus)) {
+            String msg = (detailMessage != null && !detailMessage.isBlank())
+                    ? detailMessage
+                    : ("Thanh toán qua " + providerLabel + " chưa hoàn tất.");
+            sendOrderNotificationAfterCommit(new OrderNotificationEvent(
+                    existing.getCustomerId(),
+                    existing.getId(),
+                    OrderConstants.NOTIF_TYPE_ORDER_STATUS,
+                    "IN_APP",
+                    "Thanh toán " + providerLabel + " " + ("CANCELLED".equals(pStatus) ? "đã hủy" : "thất bại") + " đơn #" + existing.getId(),
+                    msg + txnInfo
+            ));
+        }
+        return toResponse(existing);
+    }
+
     private OrderResponse toResponse(Order order) {
         List<OrderResponse.OrderItemSummary> itemSummaries = order.getOrderItems()
                 .stream()

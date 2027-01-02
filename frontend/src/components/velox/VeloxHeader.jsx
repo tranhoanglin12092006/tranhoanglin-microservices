@@ -109,6 +109,9 @@ export default function VeloxHeader({
             <NavLink to="/tra-cuoc" className={({ isActive }) => (isActive ? "active" : "")}>
               Tra cước
             </NavLink>
+            <NavLink to="/vouchers" className={({ isActive }) => (isActive ? "active" : "")}>
+              Voucher
+            </NavLink>
             <NavLink to="/news" className={({ isActive }) => (isActive ? "active" : "")}>
               Tin tức
             </NavLink>
@@ -145,14 +148,6 @@ export default function VeloxHeader({
                 <VeloxIcon name="keyboard" />
               </button>
             )}
-            <Link
-              to="/track-order"
-              className="nav-tool nav-icon-only"
-              aria-label="Tra cứu đơn hàng"
-              title="Tra cứu đơn hàng"
-            >
-              <VeloxIcon name="package" />
-            </Link>
             <HeaderActivityBell />
             <Link
               to="/wishlist"
@@ -237,6 +232,7 @@ export default function VeloxHeader({
         <nav className="mobile-nav-links">
           <Link to="/" onClick={onCloseMobileNav}>Trang chủ</Link>
           <Link to="/products" onClick={onCloseMobileNav}>Sản phẩm</Link>
+          <Link to="/vouchers" onClick={onCloseMobileNav}>Kho voucher</Link>
           <Link to="/news" onClick={onCloseMobileNav}>Tin tức</Link>
           <Link to="/contact" onClick={onCloseMobileNav}>Liên hệ</Link>
           <Link to="/admin" onClick={onCloseMobileNav}>Trang Quản trị</Link>

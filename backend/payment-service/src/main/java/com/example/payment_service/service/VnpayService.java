@@ -4,6 +4,7 @@ import com.example.payment_service.config.VnpayConfig;
 import com.example.payment_service.dto.VnpayCreateRequest;
 import com.example.payment_service.entity.Payment;
 import com.example.payment_service.entity.PaymentMethod;
+import com.example.payment_service.messaging.PaymentEventProducer;
 import com.example.payment_service.repository.PaymentMethodRepository;
 import com.example.payment_service.repository.PaymentRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,15 +38,18 @@ public class VnpayService {
     private final VnpayConfig config;
     private final PaymentRepository paymentRepository;
     private final PaymentMethodRepository paymentMethodRepository;
+    private final PaymentEventProducer paymentEventProducer;
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
     public VnpayService(
             VnpayConfig config,
             PaymentRepository paymentRepository,
-            PaymentMethodRepository paymentMethodRepository) {
+            PaymentMethodRepository paymentMethodRepository,
+            PaymentEventProducer paymentEventProducer) {
         this.config = config;
         this.paymentRepository = paymentRepository;
         this.paymentMethodRepository = paymentMethodRepository;
+        this.paymentEventProducer = paymentEventProducer;
     }
 
     @Transactional
@@ -178,7 +182,17 @@ public class VnpayService {
                     payment.setStatus("PAID");
                     payment.setPaidAt(LocalDateTime.now());
                     paymentRepository.save(payment);
-                    confirmOrderInOrderService(orderId);
+                    boolean published = paymentEventProducer.publish(
+                            orderId,
+                            "VNPAY",
+                            "PAID",
+                            txnRef,
+                            payment.getAmount(),
+                            "Thanh toán VNPay thành công"
+                    );
+                    if (!published) {
+                        confirmOrderInOrderService(orderId);
+                    }
                 }
                 result.put("success", true);
                 result.put("status", "PAID");
@@ -188,6 +202,14 @@ public class VnpayService {
                 if (!"PAID".equals(payment.getStatus())) {
                     payment.setStatus("FAILED");
                     paymentRepository.save(payment);
+                    paymentEventProducer.publish(
+                            orderId,
+                            "VNPAY",
+                            "FAILED",
+                            txnRef,
+                            payment.getAmount(),
+                            VnpayConfig.getMessageForCode(responseCode)
+                    );
                 }
                 result.put("success", false);
                 result.put("status", "FAILED");
@@ -241,10 +263,28 @@ public class VnpayService {
             payment.setStatus("PAID");
             payment.setPaidAt(LocalDateTime.now());
             paymentRepository.save(payment);
-            confirmOrderInOrderService(payment.getOrderId());
+            boolean published = paymentEventProducer.publish(
+                    payment.getOrderId(),
+                    "VNPAY",
+                    "PAID",
+                    txnRef,
+                    payment.getAmount(),
+                    "VNPay IPN xác nhận thanh toán thành công"
+            );
+            if (!published) {
+                confirmOrderInOrderService(payment.getOrderId());
+            }
         } else {
             payment.setStatus("FAILED");
             paymentRepository.save(payment);
+            paymentEventProducer.publish(
+                    payment.getOrderId(),
+                    "VNPAY",
+                    "FAILED",
+                    txnRef,
+                    payment.getAmount(),
+                    VnpayConfig.getMessageForCode(responseCode)
+            );
         }
         return Map.of("RspCode", "00", "Message", "Confirm Success");
     }

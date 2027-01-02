@@ -21,10 +21,12 @@ public class ProductClient {
     }
 
     public ProductResponse getById(Long id) {
-        return restClient.get()
-                .uri("/api/products/{id}", id)
-                .retrieve()
-                .body(ProductResponse.class);
+        return RetryUtil.execute("product-service#getById(" + id + ")", () ->
+                restClient.get()
+                        .uri("/api/products/{id}", id)
+                        .retrieve()
+                        .body(ProductResponse.class)
+        );
     }
 
     public void adjustVariantStock(Long productId, String size, int delta) {
@@ -33,18 +35,20 @@ public class ProductClient {
 
     public void adjustVariantStock(Long productId, String size, String color, int delta) {
         if (size == null || size.isBlank() || delta == 0) return;
-        restClient.patch()
-                .uri(uriBuilder -> {
-                    var b = uriBuilder
-                            .path("/api/products/{id}/variants/stock")
-                            .queryParam("size", size.trim())
-                            .queryParam("delta", delta);
-                    if (color != null && !color.isBlank()) {
-                        b.queryParam("color", color.trim());
-                    }
-                    return b.build(productId);
-                })
-                .retrieve()
-                .toBodilessEntity();
+        RetryUtil.executeVoid("product-service#adjustVariantStock(" + productId + ")", () ->
+                restClient.patch()
+                        .uri(uriBuilder -> {
+                            var b = uriBuilder
+                                    .path("/api/products/{id}/variants/stock")
+                                    .queryParam("size", size.trim())
+                                    .queryParam("delta", delta);
+                            if (color != null && !color.isBlank()) {
+                                b.queryParam("color", color.trim());
+                            }
+                            return b.build(productId);
+                        })
+                        .retrieve()
+                        .toBodilessEntity()
+        );
     }
 }

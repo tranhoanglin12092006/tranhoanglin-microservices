@@ -47,6 +47,7 @@ export default function OrderDetailPage() {
   const [order, setOrder] = useState(location.state?.order || null);
   const [productsMap, setProductsMap] = useState({});
   const [paymentInfo, setPaymentInfo] = useState(null);
+  const [invoiceInfo, setInvoiceInfo] = useState(null);
   const [loading, setLoading] = useState(!location.state?.order);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -74,13 +75,15 @@ export default function OrderDetailPage() {
       try {
         if (!hasInitialOrder) setLoading(true);
         setError("");
-        const [orderRes, allProducts, allPayments] = await Promise.all([
+        const [orderRes, allProducts, allPayments, invoiceRes] = await Promise.all([
           orderService.getById(id),
           productService.getAll().catch(() => []),
           paymentService.getAll().catch(() => []),
+          orderService.getInvoice(id).catch(() => null),
         ]);
         if (!mounted) return;
         if (orderRes) setOrder(orderRes);
+        setInvoiceInfo(invoiceRes || null);
         if (Array.isArray(allPayments)) {
           const matches = allPayments.filter((p) => Number(p.orderId) === Number(id));
           const picked =
@@ -530,6 +533,54 @@ export default function OrderDetailPage() {
               </div>
             </div>
           </section>
+
+          {invoiceInfo && invoiceInfo.status === "ISSUED" && (
+            <section className="od-card od-no-print" style={{ borderColor: "#bbf7d0", background: "#f0fdf4" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                <h2 style={{ margin: 0, fontSize: 15, color: "#14532d" }}>Hóa đơn điện tử (GTGT)</h2>
+                <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: "#dcfce7", color: "#166534" }}>
+                  Đã phát hành
+                </span>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13, color: "#1e293b", marginBottom: 12 }}>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ color: "#475569" }}>Ký hiệu / Số HĐ</span>
+                  <strong className="mono">{invoiceInfo.invSeries} · {invoiceInfo.invNo}</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ color: "#475569" }}>Mã tra cứu</span>
+                  <strong className="mono">{invoiceInfo.transactionId}</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ color: "#475569" }}>Thuế VAT ({invoiceInfo.vatRate}%)</span>
+                  <strong className="mono">{formatCurrency(invoiceInfo.vatAmount)}</strong>
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <a
+                  href={orderService.getInvoiceHtmlUrl(order.id)}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    flex: 1,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: "9px 12px",
+                    borderRadius: 8,
+                    background: "#15803d",
+                    color: "#ffffff",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    textDecoration: "none",
+                    border: "1px solid #15803d",
+                  }}
+                >
+                  Xem / In PDF hóa đơn
+                </a>
+              </div>
+            </section>
+          )}
         </aside>
       </div>
     </div>

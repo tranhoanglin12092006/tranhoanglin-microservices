@@ -28,4 +28,28 @@ export const orderService = {
   remove: async (id) => {
     await orderApi.delete(`/orders/${id}`);
   },
+  listInvoices: async () => {
+    const response = await orderApi.get("/orders/invoices");
+    return response.data;
+  },
+  getInvoiceStatus: async () => {
+    const response = await orderApi.get("/orders/invoices/status");
+    return response.data;
+  },
+  getInvoice: async (orderId) => {
+    const response = await orderApi.get(`/orders/${orderId}/invoice`);
+    return response.status === 204 ? null : response.data;
+  },
+  issueInvoice: async (orderId, payload = {}) => {
+    const response = await orderApi.post(`/orders/${orderId}/invoice`, payload);
+    return response.data;
+  },
+  cancelInvoice: async (orderId) => {
+    const response = await orderApi.post(`/orders/${orderId}/invoice/cancel`);
+    return response.data;
+  },
+  getInvoiceHtmlUrl: (orderId) => {
+    const base = (orderApi.defaults.baseURL || "http://localhost:8080/api").replace(/\/+$/, "");
+    return `${base}/orders/${orderId}/invoice/html`;
+  },
 };

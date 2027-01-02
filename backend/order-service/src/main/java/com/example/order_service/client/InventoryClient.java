@@ -19,26 +19,32 @@ public class InventoryClient {
     }
 
     public void reserve(Long productId, Integer quantity, String note) {
-        restClient.post()
-                .uri("/api/inventory-transactions")
-                .body(new InventoryTransactionRequest(productId, "RESERVE", quantity, note))
-                .retrieve()
-                .toBodilessEntity();
+        RetryUtil.executeVoid("inventory-service#reserve(" + productId + ")", () ->
+                restClient.post()
+                        .uri("/api/inventory-transactions")
+                        .body(new InventoryTransactionRequest(productId, "RESERVE", quantity, note))
+                        .retrieve()
+                        .toBodilessEntity()
+        );
     }
 
     public void release(Long productId, Integer quantity, String note) {
-        restClient.post()
-                .uri("/api/inventory-transactions")
-                .body(new InventoryTransactionRequest(productId, "RELEASE", quantity, note))
-                .retrieve()
-                .toBodilessEntity();
+        RetryUtil.executeVoid("inventory-service#release(" + productId + ")", () ->
+                restClient.post()
+                        .uri("/api/inventory-transactions")
+                        .body(new InventoryTransactionRequest(productId, "RELEASE", quantity, note))
+                        .retrieve()
+                        .toBodilessEntity()
+        );
     }
 
     public void commit(Long productId, Integer quantity, String note) {
-        restClient.post()
-                .uri("/api/inventory-transactions")
-                .body(new InventoryTransactionRequest(productId, "COMMIT", quantity, note))
-                .retrieve()
-                .toBodilessEntity();
+        RetryUtil.executeVoid("inventory-service#commit(" + productId + ")", () ->
+                restClient.post()
+                        .uri("/api/inventory-transactions")
+                        .body(new InventoryTransactionRequest(productId, "COMMIT", quantity, note))
+                        .retrieve()
+                        .toBodilessEntity()
+        );
     }
 }

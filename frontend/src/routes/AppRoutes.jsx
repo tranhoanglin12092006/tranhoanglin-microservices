@@ -19,12 +19,14 @@ import WishlistPage from "../pages/client/WishlistPage";
 import VnpayReturnPage from "../pages/client/VnpayReturnPage";
 import SepayReturnPage from "../pages/client/SepayReturnPage";
 import ShippingRatePage from "../pages/client/ShippingRatePage";
+import VoucherWalletPage from "../pages/client/VoucherWalletPage";
 import ShippingReconcilePage from "../pages/admin/ShippingReconcilePage";
 import DashboardPage from "../pages/admin/DashboardPage";
 import CategoryAdminPage from "../pages/admin/CategoryAdminPage";
 import BrandAdminPage from "../pages/admin/BrandAdminPage";
 import ProductAdminPage from "../pages/admin/ProductAdminPage";
 import OrderAdminPage from "../pages/admin/OrderAdminPage";
+import InvoiceAdminPage from "../pages/admin/InvoiceAdminPage";
 import UserAdminPage from "../pages/admin/UserAdminPage";
 import InventoryAdminPage from "../pages/admin/InventoryAdminPage";
 import PaymentAdminPage from "../pages/admin/PaymentAdminPage";
@@ -96,6 +98,7 @@ export default function AppRoutes({
         <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
         <Route path="/payment/sepay-return" element={<SepayReturnPage />} />
         <Route path="/tra-cuoc" element={<ShippingRatePage />} />
+        <Route path="/vouchers" element={<VoucherWalletPage />} />
       </Route>
 
       <Route
@@ -111,6 +114,7 @@ export default function AppRoutes({
         <Route path="brands" element={<BrandAdminPage />} />
         <Route path="products" element={<ProductAdminPage />} />
         <Route path="orders" element={<OrderAdminPage />} />
+        <Route path="invoices" element={<InvoiceAdminPage />} />
         <Route path="tra-cuoc" element={<ShippingRatePage />} />
         <Route path="shipping" element={<ShippingReconcilePage />} />
         <Route path="users" element={<UserAdminPage />} />

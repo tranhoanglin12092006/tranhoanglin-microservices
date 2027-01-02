@@ -27,10 +27,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String m = req.getMethod();
         String p = req.getRequestURI();
 
-        // Chỉ khóa gửi phản hồi liên hệ & xóa thông báo (ADMIN / MANAGER)
+        // Chỉ khóa gửi phản hồi liên hệ, xóa thông báo & xóa audit log (ADMIN / MANAGER)
         boolean requireAdmin =
                 ("POST".equalsIgnoreCase(m) && p.equals("/api/notifications/contact-reply"))
-                        || ("DELETE".equalsIgnoreCase(m) && p.startsWith("/api/notifications/"));
+                        || ("DELETE".equalsIgnoreCase(m) && (p.startsWith("/api/notifications/") || p.startsWith("/api/audit-logs/")));
 
         if (!requireAdmin) {
             chain.doFilter(req, res);

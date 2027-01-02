@@ -4,6 +4,7 @@ import com.example.payment_service.config.SepayConfig;
 import com.example.payment_service.dto.SepayCreateRequest;
 import com.example.payment_service.entity.Payment;
 import com.example.payment_service.entity.PaymentMethod;
+import com.example.payment_service.messaging.PaymentEventProducer;
 import com.example.payment_service.repository.PaymentMethodRepository;
 import com.example.payment_service.repository.PaymentRepository;
 import org.slf4j.Logger;
@@ -44,15 +45,18 @@ public class SepayService {
     private final SepayConfig config;
     private final PaymentRepository paymentRepository;
     private final PaymentMethodRepository paymentMethodRepository;
+    private final PaymentEventProducer paymentEventProducer;
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
     public SepayService(
             SepayConfig config,
             PaymentRepository paymentRepository,
-            PaymentMethodRepository paymentMethodRepository) {
+            PaymentMethodRepository paymentMethodRepository,
+            PaymentEventProducer paymentEventProducer) {
         this.config = config;
         this.paymentRepository = paymentRepository;
         this.paymentMethodRepository = paymentMethodRepository;
+        this.paymentEventProducer = paymentEventProducer;
     }
 
     @Transactional
@@ -131,11 +135,31 @@ public class SepayService {
         if (payment != null) {
             if (isSuccess && !"PAID".equalsIgnoreCase(payment.getStatus())) {
                 payment.setStatus("PAID");
+                payment.setPaidAt(LocalDateTime.now());
                 paymentRepository.save(payment);
-                confirmOrderStatusAsync(payment.getOrderId());
+                boolean published = paymentEventProducer.publish(
+                        payment.getOrderId(),
+                        "SEPAY",
+                        "PAID",
+                        payment.getTransactionCode(),
+                        payment.getAmount(),
+                        "Thanh toán qua SePay thành công"
+                );
+                if (!published) {
+                    confirmOrderStatusAsync(payment.getOrderId());
+                }
             } else if (!isSuccess && "PENDING".equalsIgnoreCase(payment.getStatus())) {
-                payment.setStatus(isCancelled ? "CANCELLED" : "FAILED");
+                String nextStatus = isCancelled ? "CANCELLED" : "FAILED";
+                payment.setStatus(nextStatus);
                 paymentRepository.save(payment);
+                paymentEventProducer.publish(
+                        payment.getOrderId(),
+                        "SEPAY",
+                        nextStatus,
+                        payment.getTransactionCode(),
+                        payment.getAmount(),
+                        isCancelled ? "Khách hủy giao dịch SePay" : "Thanh toán SePay thất bại"
+                );
             }
         }
 
@@ -172,9 +196,22 @@ public class SepayService {
             final String targetInvoice = invoice.trim();
             paymentRepository.findByTransactionCode(targetInvoice).ifPresent(payment -> {
                 if ("ORDER_PAID".equalsIgnoreCase(notificationType) || "PAID".equalsIgnoreCase(String.valueOf(payload.get("status")))) {
-                    payment.setStatus("PAID");
-                    paymentRepository.save(payment);
-                    confirmOrderStatusAsync(payment.getOrderId());
+                    if (!"PAID".equalsIgnoreCase(payment.getStatus())) {
+                        payment.setStatus("PAID");
+                        payment.setPaidAt(LocalDateTime.now());
+                        paymentRepository.save(payment);
+                        boolean published = paymentEventProducer.publish(
+                                payment.getOrderId(),
+                                "SEPAY",
+                                "PAID",
+                                payment.getTransactionCode(),
+                                payment.getAmount(),
+                                "SePay IPN xác nhận thanh toán thành công"
+                        );
+                        if (!published) {
+                            confirmOrderStatusAsync(payment.getOrderId());
+                        }
+                    }
                 }
             });
         }

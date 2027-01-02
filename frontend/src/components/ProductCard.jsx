@@ -4,6 +4,8 @@ import VeloxFitImg from "./velox/VeloxFitImg";
 import VeloxIcon from "./velox/VeloxIcons";
 import { readStoredUser } from "./velox/VeloxAuthModal";
 import { loadWishlist, toggleWishlistItem } from "../utils/wishlistStorage";
+import { fetchVariantsMap } from "../utils/variantsCache";
+import { QUICK_SIZES } from "../data/veloxData";
 
 export function formatCurrency(amount) {
   return new Intl.NumberFormat("vi-VN").format(Number(amount || 0)) + "₫";
@@ -54,9 +56,22 @@ export function parseImageMeta(product) {
 
 export default function ProductCard({ product, onAddToCart }) {
   const [added, setAdded] = useState(false);
+  const [variants, setVariants] = useState([]);
   const [wished, setWished] = useState(() =>
     loadWishlist(readStoredUser()).some((it) => Number(it.id) === Number(product?.id))
   );
+
+  useEffect(() => {
+    let active = true;
+    const pid = Number(product?.id);
+    if (!pid) return undefined;
+    fetchVariantsMap().then((map) => {
+      if (active) setVariants(map[pid] || []);
+    });
+    return () => {
+      active = false;
+    };
+  }, [product?.id]);
 
   useEffect(() => {
     const syncWish = () => {
@@ -176,6 +191,65 @@ export default function ProductCard({ product, onAddToCart }) {
             <path d="M2 20h20" />
           </svg>
         )}
+
+        {/* Thanh chọn nhanh size EU thật từ product_variants khi di chuột vào thẻ */}
+        <div
+          className="p-qsize-strip"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+        >
+          {variants.length > 0
+            ? variants.map((v) => {
+                const vQty = Number(v.stockQuantity || 0);
+                const isOutVar = vQty <= 0;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    disabled={isOutVar}
+                    className="p-qsz-btn"
+                    style={
+                      isOutVar
+                        ? { opacity: 0.4, textDecoration: "line-through", cursor: "not-allowed" }
+                        : undefined
+                    }
+                    title={isOutVar ? `Size EU ${v.size} tạm hết hàng` : `Thêm size EU ${v.size} (còn ${vQty} sp)`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const ok = onAddToCart?.({ ...product, size: v.size }, 1);
+                      if (ok !== false) {
+                        setAdded(true);
+                        setTimeout(() => setAdded(false), 1000);
+                      }
+                    }}
+                  >
+                    {v.size}
+                  </button>
+                );
+              })
+            : QUICK_SIZES.map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  className="p-qsz-btn"
+                  title={`Thêm nhanh size EU ${sz}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const ok = onAddToCart?.({ ...product, size: sz }, 1);
+                    if (ok !== false) {
+                      setAdded(true);
+                      setTimeout(() => setAdded(false), 1000);
+                    }
+                  }}
+                >
+                  {sz}
+                </button>
+              ))}
+        </div>
       </Link>
 
       <div className="p-body">

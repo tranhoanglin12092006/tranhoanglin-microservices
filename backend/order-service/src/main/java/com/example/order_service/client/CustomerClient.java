@@ -19,9 +19,11 @@ public class CustomerClient {
     }
 
     public CustomerResponse getById(Long id) {
-        return restClient.get()
-                .uri("/api/customers/{id}", id)
-                .retrieve()
-                .body(CustomerResponse.class);
+        return RetryUtil.execute("user-service#getCustomer(" + id + ")", () ->
+                restClient.get()
+                        .uri("/api/customers/{id}", id)
+                        .retrieve()
+                        .body(CustomerResponse.class)
+        );
     }
 }

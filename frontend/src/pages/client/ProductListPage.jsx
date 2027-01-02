@@ -347,152 +347,287 @@ export default function ProductListPage({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const saleCount = useMemo(
+    () => products.filter((p) => Number(p.salePercent || 0) > 0).length,
+    [products]
+  );
+
   return (
-    <div>
-      <div className="sec-head" style={{ marginBottom: 28 }}>
-        <div>
-          <div className="sec-kicker">
-            <span className="sec-kicker-num">01</span>
-            <span>Dữ liệu thật · Product Service (:8081)</span>
+    <div style={{ marginTop: -14 }}>
+      {/* Hero Banner gọn & sang đồng bộ ngôn ngữ VÉLOX STUDIO */}
+      <section
+        style={{
+          background:
+            "radial-gradient(circle at 92% 18%, rgba(223, 125, 87, 0.22), transparent 44%), radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), #141413",
+          backgroundSize: "auto, 18px 18px, auto",
+          color: "#f5f5f2",
+          borderRadius: 18,
+          padding: "20px 26px",
+          marginBottom: 16,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 16,
+          border: "1px solid #242422",
+        }}
+      >
+        <div style={{ maxWidth: 680 }}>
+          <div
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: "0.1em",
+              textTransform: "uppercase",
+              color: "#f0a98d",
+              marginBottom: 6,
+            }}
+          >
+            <span
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: "50%",
+                background: "#34d399",
+                boxShadow: "0 0 0 4px rgba(52,211,153,0.18)",
+              }}
+            />
+            Bộ sưu tập chính hãng · Tồn kho &amp; size thật
           </div>
-          <h1 className="sec-title">Bộ sưu tập VÉLOX STUDIO</h1>
-          <p className="sec-sub">
+          <h1
+            style={{
+              margin: 0,
+              fontSize: "clamp(24px, 2.8vw, 32px)",
+              fontWeight: 700,
+              letterSpacing: "-0.025em",
+              lineHeight: 1.15,
+              color: "#f5f5f2",
+            }}
+          >
+            Bộ sưu tập VÉLOX STUDIO
+          </h1>
+          <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "rgba(245,245,242,0.72)", lineHeight: 1.5 }}>
             {fetching
-              ? "Đang tải danh sách sản phẩm từ MySQL..."
-              : `Khám phá ${products.length} phối màu chính hãng — giỏ hàng đồng bộ trực tiếp với Order Service (:8082).`}
+              ? "Đang tải danh sách sản phẩm từ cơ sở dữ liệu..."
+              : `Di chuột vào từng đôi giày để chọn nhanh size EU thật từ kho — freeship toàn quốc cho đơn từ 3.000.000₫.`}
           </p>
         </div>
-        <span className="mono" style={{ fontSize: 12, color: "var(--ink-muted)" }}>
-          Hiển thị {filteredProducts.length} / {products.length} mẫu
-        </span>
-      </div>
 
-      <div className="shop-layout" style={{ gridTemplateColumns: "1fr", gap: 24 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <div
+            style={{
+              padding: "9px 14px",
+              borderRadius: 12,
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.12)",
+              minWidth: 92,
+              textAlign: "center",
+            }}
+          >
+            <div className="mono" style={{ fontSize: 18, fontWeight: 700, color: "#fff" }}>
+              {filteredProducts.length}/{products.length}
+            </div>
+            <div style={{ fontSize: 11, color: "rgba(245,245,242,0.62)" }}>Đang hiển thị</div>
+          </div>
+          <div
+            style={{
+              padding: "9px 14px",
+              borderRadius: 12,
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.12)",
+              minWidth: 84,
+              textAlign: "center",
+            }}
+          >
+            <div className="mono" style={{ fontSize: 18, fontWeight: 700, color: "#34d399" }}>
+              {saleCount}
+            </div>
+            <div style={{ fontSize: 11, color: "rgba(245,245,242,0.62)" }}>Đang giảm</div>
+          </div>
+          <div
+            style={{
+              padding: "9px 14px",
+              borderRadius: 12,
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.12)",
+              minWidth: 84,
+              textAlign: "center",
+            }}
+          >
+            <div className="mono" style={{ fontSize: 18, fontWeight: 700, color: "#fcd34d" }}>
+              {categories.length}
+            </div>
+            <div style={{ fontSize: 11, color: "rgba(245,245,242,0.62)" }}>Danh mục</div>
+          </div>
+        </div>
+      </section>
+
+      <div className="shop-layout" style={{ gridTemplateColumns: "1fr", gap: 16 }}>
         <section>
-          <div className="col-toolbar" style={{ marginBottom: 14 }}>
-            <div className="filter-tabs" role="tablist" aria-label="Bộ lọc mục đích">
-              {PURPOSE_TABS.map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setPurposeFilter(tab.key)}
-                  className={`f-tab${purposeFilter === tab.key ? " active" : ""}`}
-                >
-                  {tab.key === "all" ? `Tất cả (${products.length})` : tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="col-right-tools">
-              <div className="col-search-wrap">
-                <VeloxIcon name="search" />
-                <input
-                  type="search"
-                  placeholder="Tìm theo tên hoặc màu..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="col-search-input"
-                  aria-label="Tìm sản phẩm"
-                />
+          {/* Khung bộ lọc hợp nhất gọn đẹp */}
+          <div
+            style={{
+              background: "var(--surface, #ffffff)",
+              border: "1px solid var(--hairline, #e5e7eb)",
+              borderRadius: 16,
+              padding: "14px 16px",
+              marginBottom: 18,
+              display: "grid",
+              gap: 12,
+              boxShadow: "0 4px 16px rgba(15,23,42,0.03)",
+            }}
+          >
+            <div className="col-toolbar" style={{ marginBottom: 0 }}>
+              <div className="filter-tabs" role="tablist" aria-label="Bộ lọc mục đích">
+                {PURPOSE_TABS.map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setPurposeFilter(tab.key)}
+                    className={`f-tab${purposeFilter === tab.key ? " active" : ""}`}
+                  >
+                    {tab.key === "all" ? `Tất cả (${products.length})` : tab.label}
+                  </button>
+                ))}
               </div>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="sort-select"
-                aria-label="Sắp xếp sản phẩm"
-              >
-                <option value="default">Sắp xếp: Mặc định</option>
-                <option value="price-asc">Giá tăng dần</option>
-                <option value="price-desc">Giá giảm dần</option>
-                <option value="weight-asc">Trọng lượng nhẹ nhất</option>
-              </select>
-            </div>
-          </div>
 
-          <div className="pl-advanced-filters">
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="sort-select"
-              aria-label="Lọc theo danh mục"
-            >
-              <option value="">Tất cả danh mục ({categories.length})</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={brandFilter}
-              onChange={(e) => setBrandFilter(e.target.value)}
-              className="sort-select"
-              aria-label="Lọc theo thương hiệu"
-            >
-              <option value="">Tất cả thương hiệu ({brands.length})</option>
-              {brands.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-
-            <div className="pl-price-inputs">
-              <input
-                type="number"
-                min="0"
-                step="100000"
-                value={minPrice}
-                onChange={(e) => {
-                  setPriceFilter("custom");
-                  setMinPrice(e.target.value);
-                }}
-                placeholder="Giá từ (₫)"
-                className="pl-price-input"
-                aria-label="Giá tối thiểu"
-              />
-              <span style={{ color: "var(--ink-muted)" }}>–</span>
-              <input
-                type="number"
-                min="0"
-                step="100000"
-                value={maxPrice}
-                onChange={(e) => {
-                  setPriceFilter("custom");
-                  setMaxPrice(e.target.value);
-                }}
-                placeholder="Đến giá (₫)"
-                className="pl-price-input"
-                aria-label="Giá tối đa"
-              />
+              <div className="col-right-tools">
+                <div className="col-search-wrap">
+                  <VeloxIcon name="search" />
+                  <input
+                    type="search"
+                    placeholder="Tìm theo tên hoặc màu..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="col-search-input"
+                    aria-label="Tìm sản phẩm"
+                  />
+                </div>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="sort-select"
+                  aria-label="Sắp xếp sản phẩm"
+                >
+                  <option value="default">Sắp xếp: Mặc định</option>
+                  <option value="price-asc">Giá tăng dần</option>
+                  <option value="price-desc">Giá giảm dần</option>
+                  <option value="weight-asc">Trọng lượng nhẹ nhất</option>
+                </select>
+              </div>
             </div>
 
-            {hasActiveFilters && (
-              <button type="button" className="btn btn-outline btn-sm" onClick={handleResetFilters}>
-                Xóa lọc
-              </button>
-            )}
-          </div>
+            <div
+              style={{
+                borderTop: "1px solid var(--hairline, #e5e7eb)",
+                paddingTop: 12,
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+              }}
+            >
+              <div className="pl-advanced-filters" style={{ marginBottom: 0 }}>
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="sort-select"
+                  aria-label="Lọc theo danh mục"
+                >
+                  <option value="">Tất cả danh mục ({categories.length})</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
 
-          <div className="price-filter-row" style={{ marginBottom: 18 }}>
-            <span style={{ fontSize: 12, color: "var(--ink-muted)", marginRight: 4 }}>Khoảng giá nhanh:</span>
-            {PRICE_PRESETS.map((chip) => (
-              <button
-                key={chip.key}
-                type="button"
-                onClick={() => applyPricePreset(chip)}
-                className={`pf-chip${priceFilter === chip.key ? " active" : ""}`}
-              >
-                {chip.label}
-              </button>
-            ))}
+                <select
+                  value={brandFilter}
+                  onChange={(e) => setBrandFilter(e.target.value)}
+                  className="sort-select"
+                  aria-label="Lọc theo thương hiệu"
+                >
+                  <option value="">Tất cả thương hiệu ({brands.length})</option>
+                  {brands.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="pl-price-inputs">
+                  <input
+                    type="number"
+                    min="0"
+                    step="100000"
+                    value={minPrice}
+                    onChange={(e) => {
+                      setPriceFilter("custom");
+                      setMinPrice(e.target.value);
+                    }}
+                    placeholder="Giá từ (₫)"
+                    className="pl-price-input"
+                    aria-label="Giá tối thiểu"
+                  />
+                  <span style={{ color: "var(--ink-muted)" }}>–</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="100000"
+                    value={maxPrice}
+                    onChange={(e) => {
+                      setPriceFilter("custom");
+                      setMaxPrice(e.target.value);
+                    }}
+                    placeholder="Đến giá (₫)"
+                    className="pl-price-input"
+                    aria-label="Giá tối đa"
+                  />
+                </div>
+              </div>
+
+              <div className="price-filter-row" style={{ marginBottom: 0 }}>
+                {PRICE_PRESETS.map((chip) => (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    onClick={() => applyPricePreset(chip)}
+                    className={`pf-chip${priceFilter === chip.key ? " active" : ""}`}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+                {hasActiveFilters && (
+                  <button type="button" className="btn btn-outline btn-sm" onClick={handleResetFilters}>
+                    Xóa lọc
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
 
           {orderError && <div className="alert alert-error">{orderError}</div>}
 
           {fetching ? (
-            <div className="empty-state">Đang tải danh sách sản phẩm từ database...</div>
+            <div className="velox-products-grid pl-full-grid">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((k) => (
+                <div
+                  key={k}
+                  style={{
+                    height: 330,
+                    borderRadius: 16,
+                    border: "1px solid var(--hairline, #e5e7eb)",
+                    background: "linear-gradient(145deg, #f8fafc 0%, #eef2f6 100%)",
+                    opacity: 0.75,
+                  }}
+                />
+              ))}
+            </div>
           ) : fetchError ? (
             <div className="empty-state">
               <div style={{ fontSize: 15, fontWeight: 500, color: "var(--danger)" }}>

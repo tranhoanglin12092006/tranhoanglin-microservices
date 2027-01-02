@@ -20,6 +20,11 @@ public class RabbitMQConfig {
     public static final String ORDER_NOTIFICATION_QUEUE = "order.notification.queue";
     public static final String ORDER_NOTIFICATION_ROUTING_KEY = "order.notification";
 
+    // Payment Events từ payment-service (VNPay / SePay)
+    public static final String PAYMENT_EXCHANGE = "payment.exchange";
+    public static final String ORDER_PAYMENT_QUEUE = "order.payment.queue";
+    public static final String PAYMENT_ROUTING_KEY = "payment.status.changed";
+
     @Bean
     public Queue emailQueue() {
         return new Queue(QUEUE_NAME, true);
@@ -43,7 +48,27 @@ public class RabbitMQConfig {
     }
 
     @Bean
+    public DirectExchange paymentExchange() {
+        return new DirectExchange(PAYMENT_EXCHANGE, true, false);
+    }
+
+    @Bean
+    public Queue orderPaymentQueue() {
+        return new Queue(ORDER_PAYMENT_QUEUE, true);
+    }
+
+    @Bean
+    public Binding orderPaymentBinding(Queue orderPaymentQueue, DirectExchange paymentExchange) {
+        return BindingBuilder.bind(orderPaymentQueue)
+                .to(paymentExchange)
+                .with(PAYMENT_ROUTING_KEY);
+    }
+
+    @Bean
     public MessageConverter jsonMessageConverter() {
-        return new JacksonJsonMessageConverter();
+        JacksonJsonMessageConverter converter = new JacksonJsonMessageConverter();
+        // Đọc trực tiếp vào DTO của order-service thay vì phụ thuộc package bên producer
+        converter.setAlwaysConvertToInferredType(true);
+        return converter;
     }
 }

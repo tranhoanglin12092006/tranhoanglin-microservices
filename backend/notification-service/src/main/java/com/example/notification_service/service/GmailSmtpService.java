@@ -33,6 +33,7 @@ public class GmailSmtpService {
 
     private final MailConfig config;
     private final JsonMapper objectMapper;
+    private final AuditLogService auditLogService;
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NORMAL)
@@ -43,9 +44,10 @@ public class GmailSmtpService {
         return t;
     });
 
-    public GmailSmtpService(MailConfig config, JsonMapper objectMapper) {
+    public GmailSmtpService(MailConfig config, JsonMapper objectMapper, AuditLogService auditLogService) {
         this.config = config;
         this.objectMapper = objectMapper;
+        this.auditLogService = auditLogService;
     }
 
     private record OrderItemInfo(Long productId, String productName, int quantity, String unitPrice, String size) {}
@@ -74,8 +76,32 @@ public class GmailSmtpService {
 
                 sendHtmlEmail(recipientEmail, subject, payload.htmlBody(), payload.inlineImages());
                 log.info("Đã gửi email đơn hàng #{} tới {} thành công.", event.orderId(), recipientEmail);
+                auditLogService.record(
+                        "notification-service",
+                        "ORDER_EMAIL_SENT",
+                        recipientEmail,
+                        "SYSTEM",
+                        "ORDER",
+                        String.valueOf(event.orderId()),
+                        "Đã gửi email đơn hàng #" + event.orderId() + " tới " + recipientEmail,
+                        null,
+                        "Gmail SMTP",
+                        "SUCCESS"
+                );
             } catch (Throwable ex) {
                 log.error("Lỗi gửi email cho đơn hàng #{}: {}", event.orderId(), ex.getMessage());
+                auditLogService.record(
+                        "notification-service",
+                        "ORDER_EMAIL_FAILED",
+                        "SYSTEM",
+                        "SYSTEM",
+                        "ORDER",
+                        String.valueOf(event.orderId()),
+                        "Lỗi gửi email đơn hàng #" + event.orderId() + ": " + ex.getMessage(),
+                        null,
+                        "Gmail SMTP",
+                        "FAILED"
+                );
             }
         });
     }

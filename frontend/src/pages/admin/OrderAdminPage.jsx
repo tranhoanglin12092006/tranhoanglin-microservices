@@ -58,6 +58,8 @@ export default function OrderAdminPage() {
   const [bulkSyncing, setBulkSyncing] = useState(false);
   const [carrierCancelling, setCarrierCancelling] = useState(false);
   const [carrierStatuses, setCarrierStatuses] = useState({});
+  const [modalInvoice, setModalInvoice] = useState({ loading: false, data: null, error: "", busy: false });
+  const [invoiceForm, setInvoiceForm] = useState({ buyerCompanyName: "", buyerTaxCode: "", buyerEmail: "", vatRate: 8 });
 
   async function handleCancelCarrier(order, carrier) {
     if (!order || carrierCancelling) return;
@@ -168,8 +170,22 @@ export default function OrderAdminPage() {
   useEffect(() => {
     if (!selectedOrder) {
       setModalTracking({ loading: false, carrier: "", data: null, error: "" });
+      setModalInvoice({ loading: false, data: null, error: "", busy: false });
       return;
     }
+    let invoiceCancelled = false;
+    setModalInvoice({ loading: true, data: null, error: "", busy: false });
+    orderService.getInvoice(selectedOrder.id)
+      .then((inv) => {
+        if (!invoiceCancelled) {
+          setModalInvoice({ loading: false, data: inv || null, error: "", busy: false });
+        }
+      })
+      .catch(() => {
+        if (!invoiceCancelled) {
+          setModalInvoice({ loading: false, data: null, error: "", busy: false });
+        }
+      });
     const gCode = ghnCodes[selectedOrder.id] || selectedOrder.ghnOrderCode;
     const gsCode = goshipCodes[selectedOrder.id] || selectedOrder.goshipOrderCode;
     if (!gCode && !gsCode) {
@@ -205,8 +221,51 @@ export default function OrderAdminPage() {
       });
     return () => {
       cancelled = true;
+      invoiceCancelled = true;
     };
   }, [selectedOrder]);
+
+  async function handleIssueInvoice(order) {
+    if (!order || modalInvoice.busy) return;
+    setModalInvoice((prev) => ({ ...prev, busy: true, error: "" }));
+    try {
+      const saved = await orderService.issueInvoice(order.id, {
+        buyerCompanyName: invoiceForm.buyerCompanyName.trim(),
+        buyerTaxCode: invoiceForm.buyerTaxCode.trim(),
+        buyerEmail: invoiceForm.buyerEmail.trim(),
+        vatRate: Number(invoiceForm.vatRate) || 8,
+      });
+      setModalInvoice({ loading: false, data: saved, error: "", busy: false });
+      if (saved?.status === "ISSUED") {
+        setSuccess(`Đã phát hành hóa đơn điện tử ${saved.invSeries || ""}-${saved.invNo || ""} (${saved.mode}) cho đơn #${order.id}.`);
+      } else {
+        setModalInvoice({ loading: false, data: saved, error: saved?.errorMessage || "Phát hành hóa đơn thất bại.", busy: false });
+      }
+    } catch (err) {
+      setModalInvoice((prev) => ({
+        ...prev,
+        busy: false,
+        error: extractErrorMessage(err, "Không thể phát hành hóa đơn điện tử."),
+      }));
+    }
+  }
+
+  async function handleCancelInvoice(order) {
+    if (!order || modalInvoice.busy) return;
+    if (!window.confirm(`Hủy hóa đơn điện tử của đơn hàng #${order.id}?`)) return;
+    setModalInvoice((prev) => ({ ...prev, busy: true, error: "" }));
+    try {
+      const updated = await orderService.cancelInvoice(order.id);
+      setModalInvoice({ loading: false, data: updated, error: "", busy: false });
+      setSuccess(`Đã hủy hóa đơn điện tử đơn hàng #${order.id}.`);
+    } catch (err) {
+      setModalInvoice((prev) => ({
+        ...prev,
+        busy: false,
+        error: extractErrorMessage(err, "Không thể hủy hóa đơn điện tử."),
+      }));
+    }
+  }
 
   async function handlePushGoship(order) {
     if (!order || goshipPushingId === order.id) return;
@@ -838,6 +897,199 @@ export default function OrderAdminPage() {
                   )}
                 </div>
               )}
+
+              <div
+                style={{
+                  padding: "12px 14px",
+                  borderRadius: 9,
+                  background: "#f8fafc",
+                  border: "1px solid #cbd5e1",
+                  fontSize: 12.5,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <strong style={{ color: "#0f172a" }}>Hóa đơn điện tử (MISA meInvoice Sandbox)</strong>
+                    {modalInvoice.data && (
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 600,
+                          padding: "2px 8px",
+                          borderRadius: 999,
+                          background: modalInvoice.data.status === "ISSUED" ? "#dcfce7" : modalInvoice.data.status === "CANCELLED" ? "#fee2e2" : "#fef3c7",
+                          color: modalInvoice.data.status === "ISSUED" ? "#166534" : modalInvoice.data.status === "CANCELLED" ? "#991b1b" : "#92400e",
+                        }}
+                      >
+                        {modalInvoice.data.status === "ISSUED"
+                          ? `Đã phát hành · ${modalInvoice.data.mode}`
+                          : modalInvoice.data.status === "CANCELLED"
+                            ? "Đã hủy"
+                            : modalInvoice.data.status}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    {modalInvoice.data?.status === "ISSUED" && (
+                      <>
+                        <a
+                          href={orderService.getInvoiceHtmlUrl(selectedOrder.id)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-outline btn-sm"
+                          style={{ borderColor: "#0f172a", color: "#0f172a", fontSize: 11.5, textDecoration: "none" }}
+                        >
+                          Xem / In hóa đơn
+                        </a>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          disabled={modalInvoice.busy}
+                          onClick={() => handleCancelInvoice(selectedOrder)}
+                          style={{ borderColor: "#ef4444", color: "#b91c1c", fontSize: 11.5 }}
+                        >
+                          Hủy HĐ
+                        </button>
+                      </>
+                    )}
+                    {(!modalInvoice.data || modalInvoice.data.status !== "ISSUED") && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={modalInvoice.busy}
+                        onClick={() => handleIssueInvoice(selectedOrder)}
+                        style={{ fontSize: 11.5 }}
+                      >
+                        {modalInvoice.busy ? "Đang xuất HĐ..." : "Xuất HĐ điện tử"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {modalInvoice.error && <div style={{ color: "#b91c1c", marginBottom: 6 }}>{modalInvoice.error}</div>}
+                {modalInvoice.loading && <div style={{ color: "#64748b" }}>Đang tải thông tin hóa đơn...</div>}
+                {!modalInvoice.loading && modalInvoice.data && (
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+                      gap: 10,
+                      padding: "10px 12px",
+                      borderRadius: 8,
+                      background: "#ffffff",
+                      border: "1px solid #e2e8f0",
+                      color: "#334155",
+                      fontSize: 12.5,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 11, color: "#64748b", marginBottom: 2 }}>Ký hiệu</div>
+                      <strong>{modalInvoice.data.invSeries || "—"}</strong>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11, color: "#64748b", marginBottom: 2 }}>Số hóa đơn</div>
+                      <strong className="mono-cell">{modalInvoice.data.invNo || "—"}</strong>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11, color: "#64748b", marginBottom: 2 }}>Mã tra cứu</div>
+                      <strong className="mono-cell" style={{ wordBreak: "break-all" }}>{modalInvoice.data.transactionId || "—"}</strong>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11, color: "#64748b", marginBottom: 2 }}>Thuế VAT ({modalInvoice.data.vatRate}%)</div>
+                      <strong>{formatCurrency(modalInvoice.data.vatAmount)}</strong>
+                    </div>
+                  </div>
+                )}
+                {!modalInvoice.loading && (!modalInvoice.data || modalInvoice.data.status !== "ISSUED") && (
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
+                      gap: 10,
+                      marginTop: 8,
+                    }}
+                  >
+                    <label style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+                      <span style={{ fontSize: 11, fontWeight: 500, color: "#64748b" }}>Tên công ty (tùy chọn)</span>
+                      <input
+                        type="text"
+                        placeholder="VD: Công ty TNHH ABC"
+                        value={invoiceForm.buyerCompanyName}
+                        onChange={(e) => setInvoiceForm((p) => ({ ...p, buyerCompanyName: e.target.value }))}
+                        style={{
+                          width: "100%",
+                          boxSizing: "border-box",
+                          padding: "8px 10px",
+                          borderRadius: 7,
+                          border: "1px solid #cbd5e1",
+                          background: "#ffffff",
+                          fontSize: 12.5,
+                          color: "#0f172a",
+                        }}
+                      />
+                    </label>
+                    <label style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+                      <span style={{ fontSize: 11, fontWeight: 500, color: "#64748b" }}>Mã số thuế (tùy chọn)</span>
+                      <input
+                        type="text"
+                        placeholder="VD: 0101243150"
+                        value={invoiceForm.buyerTaxCode}
+                        onChange={(e) => setInvoiceForm((p) => ({ ...p, buyerTaxCode: e.target.value }))}
+                        style={{
+                          width: "100%",
+                          boxSizing: "border-box",
+                          padding: "8px 10px",
+                          borderRadius: 7,
+                          border: "1px solid #cbd5e1",
+                          background: "#ffffff",
+                          fontSize: 12.5,
+                          color: "#0f172a",
+                        }}
+                      />
+                    </label>
+                    <label style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+                      <span style={{ fontSize: 11, fontWeight: 500, color: "#64748b" }}>Email nhận hóa đơn (tùy chọn)</span>
+                      <input
+                        type="email"
+                        placeholder="VD: ketoan@congty.vn"
+                        value={invoiceForm.buyerEmail}
+                        onChange={(e) => setInvoiceForm((p) => ({ ...p, buyerEmail: e.target.value }))}
+                        style={{
+                          width: "100%",
+                          boxSizing: "border-box",
+                          padding: "8px 10px",
+                          borderRadius: 7,
+                          border: "1px solid #cbd5e1",
+                          background: "#ffffff",
+                          fontSize: 12.5,
+                          color: "#0f172a",
+                        }}
+                      />
+                    </label>
+                    <label style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+                      <span style={{ fontSize: 11, fontWeight: 500, color: "#64748b" }}>Thuế suất VAT</span>
+                      <select
+                        value={invoiceForm.vatRate}
+                        onChange={(e) => setInvoiceForm((p) => ({ ...p, vatRate: Number(e.target.value) }))}
+                        style={{
+                          width: "100%",
+                          boxSizing: "border-box",
+                          padding: "8px 10px",
+                          borderRadius: 7,
+                          border: "1px solid #cbd5e1",
+                          background: "#ffffff",
+                          fontSize: 12.5,
+                          color: "#0f172a",
+                        }}
+                      >
+                        <option value={8}>VAT 8% (phổ thông)</option>
+                        <option value={10}>VAT 10%</option>
+                        <option value={5}>VAT 5%</option>
+                        <option value={0}>VAT 0% (không chịu thuế)</option>
+                      </select>
+                    </label>
+                  </div>
+                )}
+              </div>
 
               <div className="table-wrap">
                 <table className="data-table">

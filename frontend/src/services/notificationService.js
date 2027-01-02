@@ -9,4 +9,12 @@ export const notificationService = {
   },
   sendContactReply: async (data) =>
     (await notificationApi.post("/notifications/contact-reply", data)).data,
+  getAuditLogs: async (params = {}) =>
+    (await notificationApi.get("/audit-logs", { params })).data,
+  createAuditLog: async (data) =>
+    (await notificationApi.post("/audit-logs", data)).data,
+  getMyIp: async () => (await notificationApi.get("/audit-logs/my-ip")).data,
+  deleteAuditLog: async (id) => {
+    await notificationApi.delete(`/audit-logs/${id}`);
+  },
 };

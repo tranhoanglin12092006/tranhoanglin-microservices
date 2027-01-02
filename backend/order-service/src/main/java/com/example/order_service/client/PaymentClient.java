@@ -21,10 +21,12 @@ public class PaymentClient {
     }
 
     public void createPayment(Long orderId, Long paymentMethodId, BigDecimal amount) {
-        restClient.post()
-                .uri("/api/payments")
-                .body(new PaymentRequest(orderId, paymentMethodId, amount, "PENDING"))
-                .retrieve()
-                .toBodilessEntity();
+        RetryUtil.executeVoid("payment-service#createPayment(" + orderId + ")", () ->
+                restClient.post()
+                        .uri("/api/payments")
+                        .body(new PaymentRequest(orderId, paymentMethodId, amount, "PENDING"))
+                        .retrieve()
+                        .toBodilessEntity()
+        );
     }
 }

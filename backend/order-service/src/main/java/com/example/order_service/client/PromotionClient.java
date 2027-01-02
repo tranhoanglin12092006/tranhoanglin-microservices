@@ -22,17 +22,21 @@ public class PromotionClient {
     }
 
     public VoucherApplyResponse applyVoucher(String code, BigDecimal orderAmount) {
-        return restClient.post()
-                .uri("/api/promotions/apply")
-                .body(new VoucherApplyRequest(code, orderAmount))
-                .retrieve()
-                .body(VoucherApplyResponse.class);
+        return RetryUtil.execute("promotion-service#applyVoucher(" + code + ")", () ->
+                restClient.post()
+                        .uri("/api/promotions/apply")
+                        .body(new VoucherApplyRequest(code, orderAmount))
+                        .retrieve()
+                        .body(VoucherApplyResponse.class)
+        );
     }
 
     public void releaseVoucher(String code) {
-        restClient.post()
-                .uri("/api/promotions/release/{code}", code)
-                .retrieve()
-                .toBodilessEntity();
+        RetryUtil.executeVoid("promotion-service#releaseVoucher(" + code + ")", () ->
+                restClient.post()
+                        .uri("/api/promotions/release/{code}", code)
+                        .retrieve()
+                        .toBodilessEntity()
+        );
     }
 }

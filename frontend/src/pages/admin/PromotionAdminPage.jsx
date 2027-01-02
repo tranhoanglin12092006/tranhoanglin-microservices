@@ -5,6 +5,43 @@ import { formatCurrency } from "../../components/ProductCard";
 import { extractErrorMessage } from "../../components/SimpleCatalogAdmin";
 import PaginationBar from "../../components/PaginationBar";
 
+function toDatetimeLocal(val) {
+  if (!val) return "";
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return String(val).slice(0, 16);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function getDefaultDates() {
+  const start = new Date();
+  const end = new Date(start.getTime() + 30 * 24 * 60 * 60 * 1000);
+  end.setHours(23, 59, 0, 0);
+  return { startDate: toDatetimeLocal(start), endDate: toDatetimeLocal(end) };
+}
+
+function getExpiryMeta(v) {
+  const now = Date.now();
+  const startMs = v.startDate ? new Date(v.startDate).getTime() : null;
+  const endMs = v.endDate ? new Date(v.endDate).getTime() : null;
+  if (startMs && now < startMs) {
+    return { label: "Chưa đến hạn", bg: "#e0f2fe", color: "#0369a1" };
+  }
+  if (endMs && now > endMs) {
+    return { label: "Đã hết hạn", bg: "#fee2e2", color: "#b91c1c" };
+  }
+  if (endMs) {
+    const hoursLeft = Math.floor((endMs - now) / (1000 * 60 * 60));
+    if (hoursLeft <= 72) {
+      const text = hoursLeft >= 24 ? `Còn ${Math.ceil(hoursLeft / 24)} ngày` : `Còn ${Math.max(1, hoursLeft)} giờ`;
+      return { label: `Sắp hết hạn · ${text}`, bg: "#fef3c7", color: "#92400e" };
+    }
+    const daysLeft = Math.ceil(hoursLeft / 24);
+    return { label: `Còn ${daysLeft} ngày`, bg: "#dcfce7", color: "#166534" };
+  }
+  return { label: "Không giới hạn", bg: "#f1f5f9", color: "#475569" };
+}
+
 const EMPTY_FORM = {
   code: "",
   discountType: "PERCENT",
@@ -12,6 +49,8 @@ const EMPTY_FORM = {
   minOrderAmount: "0",
   usageLimit: "100",
   active: true,
+  startDate: "",
+  endDate: "",
   scope: "GLOBAL", // GLOBAL (giảm chung) | SPECIFIC (giảm riêng)
   targetProductIds: "",
   targetUserId: "",
@@ -91,7 +130,9 @@ export default function PromotionAdminPage() {
   };
 
   const openCreateModal = () => {
-    resetForm();
+    setEditingId(null);
+    const { startDate, endDate } = getDefaultDates();
+    setForm({ ...EMPTY_FORM, startDate, endDate });
     setError("");
     setSuccess("");
     setModalOpen(true);
@@ -111,6 +152,8 @@ export default function PromotionAdminPage() {
       minOrderAmount: v.minOrderAmount ?? "0",
       usageLimit: v.usageLimit ?? "100",
       active: v.active ?? true,
+      startDate: toDatetimeLocal(v.startDate),
+      endDate: toDatetimeLocal(v.endDate),
       scope: v.scope || "GLOBAL",
       targetProductIds: v.targetProductIds || "",
       targetUserId: v.targetUserId ?? "",
@@ -130,6 +173,8 @@ export default function PromotionAdminPage() {
       minOrderAmount: form.minOrderAmount === "" ? null : Number(form.minOrderAmount),
       usageLimit: form.usageLimit === "" ? null : Number(form.usageLimit),
       active: form.active,
+      startDate: form.startDate ? (form.startDate.length === 16 ? `${form.startDate}:00` : form.startDate) : null,
+      endDate: form.endDate ? (form.endDate.length === 16 ? `${form.endDate}:00` : form.endDate) : null,
       scope: form.scope || "GLOBAL",
       targetProductIds: form.scope === "SPECIFIC" ? (form.targetProductIds || "").trim() || null : null,
       targetUserId: form.scope === "SPECIFIC" && form.targetUserId !== "" ? Number(form.targetUserId) : null,
@@ -238,6 +283,7 @@ export default function PromotionAdminPage() {
                     <th className="num-col">Mức giảm</th>
                     <th className="num-col">Đơn tối thiểu</th>
                     <th className="num-col">Lượt dùng</th>
+                    <th>Hạn sử dụng</th>
                     <th>Trạng thái</th>
                     <th className="num-col">Thao tác</th>
                   </tr>
@@ -281,6 +327,32 @@ export default function PromotionAdminPage() {
                       <td className="num-col mono-cell">{formatCurrency(v.minOrderAmount)}</td>
                       <td className="num-col mono-cell">
                         {v.usedCount ?? 0} / {v.usageLimit}
+                      </td>
+                      <td style={{ fontSize: 11.5, whiteSpace: "nowrap" }}>
+                        {(() => {
+                          const meta = getExpiryMeta(v);
+                          return (
+                            <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  width: "fit-content",
+                                  padding: "2px 7px",
+                                  borderRadius: 999,
+                                  fontWeight: 600,
+                                  fontSize: 10.5,
+                                  background: meta.bg,
+                                  color: meta.color,
+                                }}
+                              >
+                                {meta.label}
+                              </span>
+                              <span className="mono-cell" style={{ color: "var(--ad-muted)", fontSize: 11 }}>
+                                {v.endDate ? `HSD: ${new Date(v.endDate).toLocaleDateString("vi-VN")}` : "—"}
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td>
                         <span className={`ad-qty-pill ${v.active ? "" : "out"}`}>
@@ -381,6 +453,55 @@ export default function PromotionAdminPage() {
                     onChange={(e) => setForm((p) => ({ ...p, usageLimit: e.target.value }))}
                   />
                 </div>
+              </div>
+              <div className="ad-form-row-2">
+                <div className="form-group">
+                  <label>Ngày bắt đầu</label>
+                  <input
+                    type="datetime-local"
+                    value={form.startDate}
+                    onChange={(e) => setForm((p) => ({ ...p, startDate: e.target.value }))}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Hạn sử dụng (Kết thúc)</label>
+                  <input
+                    type="datetime-local"
+                    value={form.endDate}
+                    onChange={(e) => setForm((p) => ({ ...p, endDate: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: -4 }}>
+                <span style={{ fontSize: 11, color: "var(--ad-muted)", alignSelf: "center" }}>Chọn nhanh HSD:</span>
+                {[
+                  { label: "+1 ngày", days: 1 },
+                  { label: "+7 ngày", days: 7 },
+                  { label: "+30 ngày", days: 30 },
+                  { label: "+90 ngày", days: 90 },
+                ].map((preset) => (
+                  <button
+                    key={preset.days}
+                    type="button"
+                    onClick={() => {
+                      const base = form.startDate ? new Date(form.startDate) : new Date();
+                      const end = new Date(base.getTime() + preset.days * 24 * 60 * 60 * 1000);
+                      end.setHours(23, 59, 0, 0);
+                      setForm((p) => ({ ...p, endDate: toDatetimeLocal(end) }));
+                    }}
+                    style={{
+                      fontSize: 11,
+                      padding: "2px 9px",
+                      borderRadius: 999,
+                      border: "1px solid var(--ad-line-strong)",
+                      background: "#ffffff",
+                      color: "var(--ad-ink)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
               </div>
               <div className="form-group">
                 <label>Phạm vi áp dụng</label>

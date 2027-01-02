@@ -56,6 +56,37 @@ function attachJwtInterceptor(instance) {
   });
 }
 
+// Tự động thử lại (Retry) cho request GET an toàn khi gặp lỗi mạng tạm thời / 502 / 503 / 504
+const RETRY_STATUSES = new Set([502, 503, 504]);
+const MAX_GET_RETRIES = 2;
+
+function attachRetryInterceptor(instance) {
+  instance.interceptors.response.use(
+    (res) => res,
+    async (error) => {
+      const cfg = error?.config;
+      if (!cfg) return Promise.reject(error);
+
+      const method = String(cfg.method || "get").toLowerCase();
+      const status = error?.response?.status;
+      const isTransient = !error?.response || RETRY_STATUSES.has(status);
+      if (method !== "get" || !isTransient) {
+        return Promise.reject(error);
+      }
+
+      cfg.__retryCount = Number(cfg.__retryCount || 0);
+      if (cfg.__retryCount >= MAX_GET_RETRIES) {
+        return Promise.reject(error);
+      }
+
+      cfg.__retryCount += 1;
+      const delayMs = 400 * Math.pow(2, cfg.__retryCount - 1);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      return instance.request(cfg);
+    }
+  );
+}
+
 [
   productApi,
   orderApi,
@@ -64,4 +95,7 @@ function attachJwtInterceptor(instance) {
   paymentApi,
   promotionApi,
   notificationApi,
-].forEach(attachJwtInterceptor);
+].forEach((api) => {
+  attachJwtInterceptor(api);
+  attachRetryInterceptor(api);
+});
